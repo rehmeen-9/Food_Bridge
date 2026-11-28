@@ -55,7 +55,7 @@ const FB = {
   /* Renders the top bar into <div id="nav"></div>, with links based on role. */
   nav(active) {
     const vendor = localStorage.getItem('role') === 'vendor';
-    const links = vendor ? [['vendor-listings.html', 'My listings'], ['create-listing.html', 'Post food']] : [['browse.html', 'Browse food']];
+    const links = (vendor ? [['vendor-listings.html', 'My listings'], ['create-listing.html', 'Post food']] : [['browse.html', 'Browse food']]).concat([['change-password.html', 'Password']]);
     document.getElementById('nav').outerHTML =
       '<nav class="nav"><span class="logo"><i></i>FoodBridge</span>' +
       links.map(l => '<a href="' + l[0] + '"' + (l[0] === active ? ' class="on"' : '') + '>' + l[1] + '</a>').join('') +
