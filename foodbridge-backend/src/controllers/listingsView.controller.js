@@ -18,28 +18,81 @@ exports.getMyListings = async (req, res) => {
   }
 };
 
+// GET /api/listings/:id   (any logged-in user)
+// Returns what listing-details.html needs, including whether this user can claim it.
 exports.getListing = async (req, res) => {
   try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) return res.status(404).json({ message: 'Listing not found' });
+
     const result = await pool.query(
-      `SELECT l.*, u.name AS vendor_name
+      `SELECT l.*, u.name AS vendor_name, u.phone AS vendor_phone, u.about AS vendor_about,
+              (SELECT ROUND(AVG(r.score)::numeric, 1) FROM ratings r WHERE r.vendor_id = l.vendor_id) AS trust_score,
+              (SELECT COUNT(*) FROM ratings r WHERE r.vendor_id = l.vendor_id) AS rating_count
        FROM food_listings l
        JOIN users u ON u.id = l.vendor_id
        WHERE l.id = $1
-         AND l.status <> 'removed'  -- ADDED`,
-      [req.params.id]
+         AND l.status <> 'removed'`,
+      [id]
     );
+    if (result.rows.length === 0) return res.status(404).json({ message: 'Listing not found' });
 
-    if (result.rows.length === 0) {
-      return res.status(404).json({ message: 'Listing not found' });
+    const l = result.rows[0];
+    const isOwner = l.vendor_id === req.user.id;
+    const isRecipient = req.user.role === 'recipient';
+
+    // This recipient's latest claim on this listing (if any)
+    let myClaim = null;
+    if (isRecipient) {
+      const c = await pool.query(
+        `SELECT id, status, quantity FROM claims
+         WHERE listing_id = $1 AND recipient_id = $2 AND status <> 'rejected'
+         ORDER BY id DESC LIMIT 1`,
+        [id, req.user.id]
+      );
+      myClaim = c.rows[0] || null;
     }
 
-    const listing = result.rows[0];
+    const hasActiveClaim = !!myClaim && (myClaim.status === 'pending' || myClaim.status === 'approved');
+    const canClaim =
+      isRecipient &&
+      l.status === 'available' &&
+      l.quantity > 0 &&
+      new Date(l.expiry_time) > new Date() &&
+      !hasActiveClaim;
 
-    // Privacy: only the vendor who owns the listing gets the exact map coordinates.
-    // Recipients only ever see a distance (from the nearby endpoint).
-    if (listing.vendor_id !== req.user.id) {
-      delete listing.latitude;
-      delete listing.longitude;
+    // Privacy: address and phone only for the owner, or after the vendor approves this recipient's claim
+    const contactVisible = isOwner || (!!myClaim && (myClaim.status === 'approved' || myClaim.status === 'completed'));
+
+    const listing = {
+      id: l.id,
+      title: l.title,
+      description: l.description,
+      food_type: l.food_type,
+      quantity: l.quantity,
+      status: l.status,
+      photo_url: l.photo_url,
+      pickup_start: l.pickup_start,
+      pickup_end: l.expiry_time,
+      expiry_time: l.expiry_time,
+      vendor_id: l.vendor_id,
+      vendor_name: l.vendor_name,
+      vendor: {
+        name: l.vendor_name,
+        about: l.vendor_about,
+        trust_score: l.trust_score === null ? null : Number(l.trust_score),
+        rating_count: Number(l.rating_count),
+      },
+      can_claim: canClaim,
+      contact_visible: contactVisible,
+      pickup_address: contactVisible ? l.pickup_address : null,
+      vendor_phone: contactVisible ? l.vendor_phone : null,
+      my_claim: myClaim,
+    };
+    // Exact map coordinates only for the owner
+    if (isOwner) {
+      listing.latitude = l.latitude;
+      listing.longitude = l.longitude;
     }
 
     res.json({ listing });
