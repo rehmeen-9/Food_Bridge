@@ -34,6 +34,7 @@ app.get('/test-auth', (req, res) => {
 
 app.use('/api/auth', require('./routes/auth.routes'));
 app.use('/api/listings', require('./routes/listings.routes'));
+app.use('/api/claims', require('./routes/claims.routes'));
 
 module.exports = app;
 
