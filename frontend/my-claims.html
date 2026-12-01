@@ -1,0 +1,25 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My claims - FoodBridge</title><link rel="stylesheet" href="shared.css"></head><body>
+<div class="nav"><b>FoodBridge</b><a href="browse.html">Browse</a><a href="my-claims.html" style="text-decoration:underline">My claims</a></div>
+<div class="w"><h1>My claims</h1><p class="m">Food you have asked to collect, and what the vendor decided.</p>
+<div id="list">Loading...</div></div>
+<script src="config.js"></script>
+<script>
+var LABEL = { pending: 'Waiting for vendor', approved: 'Approved', rejected: 'Rejected', completed: 'Picked up' };
+(async function(){
+  var box = document.getElementById('list');
+  try {
+    var r = await fetch(API_URL + '/api/claims/mine', { headers: authHeaders() });
+    var d = await r.json();
+    if (!r.ok) { box.innerHTML = '<p class="err">' + esc(d.message) + '</p>'; return; }
+    box.innerHTML = d.claims.length ? d.claims.map(function(c){
+      return '<div class="box"><div class="row" style="border:0"><span><b>' + esc(c.title) + '</b><br><span class="m">' +
+        esc(c.vendor_name) + ' · ' + c.quantity + ' requested · Pickup: ' + esc(fmtWindow(c.pickup_start, c.pickup_end)) +
+        '</span></span><span class="tag' + (c.status === 'approved' ? '' : ' n') + '">' + esc(LABEL[c.status] || c.status) + '</span></div>' +
+        (c.pickup_address ? '<div class="row"><span>Address</span><b>' + esc(c.pickup_address) + '</b></div>' : '') +
+        (c.vendor_phone ? '<div class="row"><span>Phone</span><b>' + esc(c.vendor_phone) + '</b></div>' : '') +
+        '<a class="link" href="listing-details.html?id=' + c.listing_id + '">View listing</a></div>';
+    }).join('') : '<div class="box"><b>No claims yet</b><p class="m">Browse food and claim something to see it here.</p></div>';
+  } catch (x) { box.innerHTML = '<p class="err">Could not reach the server.</p>'; }
+})();
+</script></body></html>
