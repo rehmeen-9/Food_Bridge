@@ -41,6 +41,7 @@ app.use('/api/listings', require('./routes/listings.routes'));
 app.use('/api/claims', require('./routes/claims.routes'));
 app.use('/api/users', require('./routes/users.routes'));
 app.use('/api/ratings', require('./routes/ratingsView.routes'));
+app.use('/api/notifications', require('./routes/notifications.routes'));
 
 module.exports = app;
 
