@@ -13,6 +13,7 @@
   <b>FoodBridge</b>
   <a href="browse.html">Browse</a>
   <a href="my-claims.html" style="text-decoration:underline">My claims</a>
+  <a href="notifications.html">Notifications</a>
 </div>
 
 <div class="w">
@@ -28,7 +29,8 @@ var LABEL = {
   pending: 'Waiting for vendor',
   approved: 'Approved',
   rejected: 'Rejected',
-  completed: 'Picked up'
+  completed: 'Picked up',
+  cancelled: 'Cancelled'
 };
 
 function reviewBox(c) {
@@ -54,6 +56,7 @@ function reviewBox(c) {
   '</div>';
 }
 
+// Handle review submissions
 document.addEventListener('click', async function(e) {
   var id = e.target.dataset && e.target.dataset.review;
   if (!id) return;
@@ -101,6 +104,95 @@ document.addEventListener('click', async function(e) {
   }
 });
 
+// Handle claim cancellation
+document.addEventListener('click', async function(e) {
+  var id = e.target.dataset && e.target.dataset.cancel;
+
+  if (!id) return;
+
+  var confirmed = confirm(
+    'Are you sure you want to cancel this claim? ' +
+    'The food may become available to other recipients.'
+  );
+
+  if (!confirmed) return;
+
+  e.target.disabled = true;
+
+  try {
+    var r = await fetch(
+      API_URL + '/api/claims/' + id + '/cancel',
+      {
+        method: 'PATCH',
+        headers: authHeaders()
+      }
+    );
+
+    var d = await r.json().catch(function() {
+      return {};
+    });
+
+    if (!r.ok) {
+      alert(d.message || 'Could not cancel the claim');
+      e.target.disabled = false;
+      return;
+    }
+
+    alert('Claim cancelled successfully!');
+    load();
+
+  } catch (x) {
+    alert('Could not reach the server.');
+    e.target.disabled = false;
+  }
+});
+
+// Create an individual claim card
+function renderClaimCard(c) {
+  return '<div class="box">' +
+
+    '<div class="row" style="border:0">' +
+      '<span><b>' + esc(c.title) + '</b><br>' +
+        '<span class="m">' +
+          '<a href="ratings.html?id=' +
+            encodeURIComponent(c.vendor_id) + '">' +
+            esc(c.vendor_name) +
+          '</a> · ' +
+          c.quantity + ' requested · Pickup: ' +
+          esc(fmtWindow(c.pickup_start, c.pickup_end)) +
+        '</span>' +
+      '</span>' +
+
+      '<span class="tag' +
+        (c.status === 'approved' ? '' : ' n') + '">' +
+        esc(LABEL[c.status] || c.status) +
+      '</span>' +
+    '</div>' +
+
+    (c.pickup_address
+      ? '<div class="row"><span>Address</span><b>' +
+          esc(c.pickup_address) + '</b></div>'
+      : '') +
+
+    (c.vendor_phone
+      ? '<div class="row"><span>Phone</span><b>' +
+          esc(c.vendor_phone) + '</b></div>'
+      : '') +
+
+    reviewBox(c) +
+
+    (c.status === 'pending' || c.status === 'approved'
+      ? '<button data-cancel="' + c.id + '" class="secondary">' +
+          'Cancel claim</button>'
+      : '') +
+
+    '<a class="link" href="listing-details.html?id=' +
+      c.listing_id + '">View listing</a>' +
+
+  '</div>';
+}
+
+// Load and organize claims
 async function load() {
   var box = document.getElementById('list');
 
@@ -116,44 +208,41 @@ async function load() {
       return;
     }
 
-    box.innerHTML = d.claims.length
-      ? d.claims.map(function(c) {
-          return '<div class="box">' +
-            '<div class="row" style="border:0">' +
-              '<span><b>' + esc(c.title) + '</b><br>' +
-                '<span class="m">' +
-                  '<a href="ratings.html?id=' + encodeURIComponent(c.vendor_id) + '">' +
-                    esc(c.vendor_name) +
-                  '</a> · ' + c.quantity +
-                  ' requested · Pickup: ' +
-                  esc(fmtWindow(c.pickup_start, c.pickup_end)) +
-                '</span>' +
-              '</span>' +
-              '<span class="tag' +
-                (c.status === 'approved' ? '' : ' n') + '">' +
-                esc(LABEL[c.status] || c.status) +
-              '</span>' +
-            '</div>' +
+    var claims = d.claims || [];
 
-            (c.pickup_address
-              ? '<div class="row"><span>Address</span><b>' +
-                  esc(c.pickup_address) + '</b></div>'
-              : '') +
+    // Separate claims by status
+    var active = claims.filter(function(c) {
+      return c.status === 'pending' || c.status === 'approved';
+    });
 
-            (c.vendor_phone
-              ? '<div class="row"><span>Phone</span><b>' +
-                  esc(c.vendor_phone) + '</b></div>'
-              : '') +
+    var completed = claims.filter(function(c) {
+      return c.status === 'completed';
+    });
 
-            reviewBox(c) +
+    var history = claims.filter(function(c) {
+      return c.status === 'rejected' || c.status === 'cancelled';
+    });
 
-            '<a class="link" href="listing-details.html?id=' +
-              c.listing_id + '">View listing</a>' +
-          '</div>';
-        }).join('')
-      : '<div class="box"><b>No claims yet</b>' +
-          '<p class="m">Browse food and claim something to see it here.</p>' +
-        '</div>';
+    // Display all three sections
+    box.innerHTML =
+
+      '<h2>Active Claims</h2>' +
+
+      (active.length
+        ? active.map(renderClaimCard).join('')
+        : '<div class="box"><p class="m">You have no active claims.</p></div>') +
+
+      '<h2>Completed Claims</h2>' +
+
+      (completed.length
+        ? completed.map(renderClaimCard).join('')
+        : '<div class="box"><p class="m">No completed pickups yet.</p></div>') +
+
+      '<h2>Claim History</h2>' +
+
+      (history.length
+        ? history.map(renderClaimCard).join('')
+        : '<div class="box"><p class="m">No rejected or cancelled claims.</p></div>');
 
   } catch (x) {
     box.innerHTML = '<p class="err">Could not reach the server.</p>';

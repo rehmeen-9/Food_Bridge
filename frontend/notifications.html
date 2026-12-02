@@ -1,0 +1,175 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notifications - FoodBridge</title>
+  <link rel="stylesheet" href="shared.css">
+</head>
+<body>
+
+<div class="nav">
+  <b>FoodBridge</b>
+  <a href="browse.html">Browse</a>
+  <a href="my-claims.html">My claims</a>
+  <a href="notifications.html" style="text-decoration:underline">
+    Notifications
+  </a>
+</div>
+
+<div class="w">
+  <h1>Notifications</h1>
+  <p class="m">Updates about your food claims.</p>
+
+  <div id="summary" class="m">Loading notifications...</div>
+  <div id="list"></div>
+</div>
+
+<script src="config.js"></script>
+
+<script>
+
+// Escape text before displaying it
+function esc(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, function(c) {
+    return {
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[c];
+  });
+}
+
+// Format notification date
+function formatDate(value) {
+  if (!value) return '';
+
+  var date = new Date(value);
+
+  if (isNaN(date.getTime())) return '';
+
+  return date.toLocaleString();
+}
+
+// Display one notification
+function renderNotification(n) {
+  return '<div class="box">' +
+
+    '<div class="row" style="border:0">' +
+
+      '<b>' + esc(n.title) + '</b>' +
+
+      (n.is_read
+        ? '<span class="tag">Read</span>'
+        : '<span class="tag n">New</span>') +
+
+    '</div>' +
+
+    '<p>' + esc(n.message) + '</p>' +
+
+    '<p class="m">' + esc(formatDate(n.created_at)) + '</p>' +
+
+    (n.claim_id
+      ? '<a class="link" href="my-claims.html">View my claims</a>'
+      : '') +
+
+    (!n.is_read
+      ? '<button data-read="' + n.id + '" class="secondary">' +
+          'Mark as read' +
+        '</button>'
+      : '') +
+
+  '</div>';
+}
+
+// Load notifications from the backend
+async function loadNotifications() {
+  var list = document.getElementById('list');
+  var summary = document.getElementById('summary');
+
+  try {
+    var r = await fetch(API_URL + '/api/notifications', {
+      headers: authHeaders()
+    });
+
+    var d = await r.json().catch(function() {
+      return {};
+    });
+
+    if (!r.ok) {
+      summary.textContent = '';
+      list.innerHTML =
+        '<p class="err">' +
+        esc(d.message || 'Could not load notifications.') +
+        '</p>';
+      return;
+    }
+
+    var notifications = d.notifications || [];
+    var unread = d.unread_count || 0;
+
+    summary.textContent =
+      'You have ' + unread + ' unread notification(s).';
+
+    if (notifications.length === 0) {
+      list.innerHTML =
+        '<div class="box">' +
+          '<p class="m">You have no notifications yet.</p>' +
+        '</div>';
+      return;
+    }
+
+    list.innerHTML = notifications.map(renderNotification).join('');
+
+  } catch (error) {
+    summary.textContent = '';
+    list.innerHTML =
+      '<p class="err">Could not reach the server.</p>';
+  }
+}
+
+// Mark a notification as read
+document.addEventListener('click', async function(e) {
+  var id = e.target.dataset && e.target.dataset.read;
+
+  if (!id) return;
+
+  e.target.disabled = true;
+
+  try {
+    var r = await fetch(
+      API_URL + '/api/notifications/' + id + '/read',
+      {
+        method: 'PATCH',
+        headers: authHeaders()
+      }
+    );
+
+    var d = await r.json().catch(function() {
+      return {};
+    });
+
+    if (!r.ok) {
+      alert(d.message || 'Could not mark notification as read.');
+      e.target.disabled = false;
+      return;
+    }
+
+    loadNotifications();
+
+  } catch (error) {
+    alert('Could not reach the server.');
+    e.target.disabled = false;
+  }
+});
+
+// Load page
+loadNotifications();
+
+</script>
+
+</body>
+</html>
