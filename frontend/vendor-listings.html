@@ -36,32 +36,28 @@ if (FB.guard('vendor')) {
   const msg = document.getElementById('msg');
 
   function draw(rows) {
-    document.getElementById('list').innerHTML = rows.length
-      ? rows.map(l =>
-          '<div class="row">' +
-            '<div><b>' + FB.esc(l.title) + '</b> ' +
-              '<span class="tag n">' + FB.esc(l.status) + '</span><br>' +
-              '<span class="muted">' + FB.esc(l.quantity) +
-              ' available. Pickup ends ' + FB.esc(FB.when(l.pickupEnd)) +
-              '</span>' +
-            '</div>' +
+    document.getElementById('list').innerHTML = rows.length ? rows.map(l => {
+      const expired = l.status === 'expired';
 
-            '<div class="acts">' +
-              '<a class="btn2" href="create-listing.html?id=' +
-                encodeURIComponent(l.id) + '">Edit</a>' +
+      return '<div class="row"' + (expired ? ' style="opacity:.7"' : '') + '>' +
+        '<div><b>' + FB.esc(l.title) + '</b> ' +
+        '<span class="tag n">' + (expired ? 'Expired' : FB.esc(l.status)) + '</span><br>' +
+        '<span class="muted">' +
+          (expired
+            ? 'Pickup ended ' + FB.esc(FB.when(l.pickupEnd)) + '. No longer shown to recipients.'
+            : FB.esc(l.quantity) + ' available. Pickup ends ' + FB.esc(FB.when(l.pickupEnd))) +
+        '</span></div>' +
 
-              '<button class="btn2" data-claims="' +
-                FB.esc(l.id) + '">View claims</button>' +
+        '<div class="acts">' +
+          (expired ? '' : '<a class="btn2" href="create-listing.html?id=' +
+            encodeURIComponent(l.id) + '">Edit</a>') +
+          '<button class="btn2" data-claims="' + FB.esc(l.id) + '">View claims</button>' +
+          '<button class="btn2 danger" data-del="' + FB.esc(l.id) + '">Remove</button>' +
+        '</div>' +
 
-              '<button class="btn2 danger" data-del="' +
-                FB.esc(l.id) + '">Remove</button>' +
-            '</div>' +
-
-            '<div id="claims-' + FB.esc(l.id) +
-              '" style="flex-basis:100%"></div>' +
-          '</div>'
-        ).join('')
-      : '<p class="empty">You have not posted anything yet.</p>';
+        '<div id="claims-' + FB.esc(l.id) + '" style="flex-basis:100%"></div>' +
+      '</div>';
+    }).join('') : '<p class="empty">You have not posted anything yet.</p>';
   }
 
   async function load() {
@@ -287,4 +283,5 @@ if (FB.guard('vendor')) {
 
 </body>
 </html>
+
 
