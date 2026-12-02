@@ -36,4 +36,8 @@ CREATE TABLE IF NOT EXISTS ratings (
   score INTEGER NOT NULL CHECK (score BETWEEN 1 AND 5),
   created_at TIMESTAMP DEFAULT NOW()
 );
-ALTER TABLE listings ADD COLUMN IF NOT EXISTS removed_at TIMESTAMP;
+-- Remove Food Listing: soft delete
+ALTER TABLE food_listings ADD COLUMN IF NOT EXISTS removed_at TIMESTAMPTZ;
+ALTER TABLE food_listings DROP CONSTRAINT IF EXISTS food_listings_status_check;
+ALTER TABLE food_listings ADD CONSTRAINT food_listings_status_check
+  CHECK (status IN ('available', 'claimed', 'completed', 'removed'));
