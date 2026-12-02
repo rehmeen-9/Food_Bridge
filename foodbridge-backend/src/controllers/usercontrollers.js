@@ -1,8 +1,7 @@
 const pool = require('../config/db');
 
 // GET /api/users/:id/profile   (any logged-in user)
-// The user's name and every rating they received, newest first.
-// Only the rater's name is returned, never their email or phone.
+// Name plus every rating received, newest first. Only the rater's name is returned, never contact details.
 exports.getProfile = async (req, res) => {
   try {
     const id = Number(req.params.id);
