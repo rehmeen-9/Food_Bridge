@@ -4,19 +4,22 @@ const request = require('supertest');
 const crypto = require('crypto');
 const app = require('../src/app');
 const pool = require('../src/config/db');
+const { sendMail } = require('../src/config/mailer');
 
 const RUN = Date.now();
-const user = { name: 'Pwd Tester', email: `pwd${RUN}@autotest.com`, password: 'Password123', role: 'vendor' };
+const user = { name: 'Pwd Tester',username: `pwd${RUN}`, email: `pwd${RUN}@autotest.com`, password: 'Password123', role: 'vendor' };
 let token, oldToken, userId;
 
-async function makeResetToken(minutes) {
-  const raw = crypto.randomBytes(32).toString('hex');
-  const hash = crypto.createHash('sha256').update(raw).digest('hex');
+const hashCode = (id, code) =>
+  crypto.createHmac('sha256', process.env.JWT_SECRET).update(`${id}:${code}`).digest('hex');
+
+async function makeCode(minutes, code = '123456') {
+  await pool.query('UPDATE password_resets SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL', [userId]);
   await pool.query(
     "INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES ($1, $2, NOW() + ($3 || ' minutes')::interval)",
-    [userId, hash, String(minutes)]
+    [userId, hashCode(userId, code), String(minutes)]
   );
-  return raw;
+  return code;
 }
 
 beforeAll(async () => {
@@ -71,14 +74,17 @@ describe('Change password', () => {
     expect(newRes.status).toBe(200);
   });
   test('TC-CPW-09 login works with the new password only', async () => {
-    const ok = await request(app).post('/api/auth/login').send({ email: user.email, password: 'NewPass456' });
-    const bad = await request(app).post('/api/auth/login').send({ email: user.email, password: 'Password123' });
+    const ok = await request(app).post('/api/auth/login').send({ username: user.username, password: 'NewPass456' });
+    const bad = await request(app).post('/api/auth/login').send({ username: user.username, password: 'Password123' });
     expect(ok.status).toBe(200);
     expect(bad.status).toBe(401);
   });
 });
 
-describe('Forgot and reset password', () => {
+describe('Forgot and reset password (email code)', () => {
+  const reset = (body) => request(app).post('/api/auth/reset-password').send(body);
+  const good = { newPassword: 'ResetPass789', confirmPassword: 'ResetPass789' };
+
   test('TC-FPW-01 registered and unregistered emails get the same response', async () => {
     const a = await request(app).post('/api/auth/forgot-password').send({ email: user.email });
     const b = await request(app).post('/api/auth/forgot-password').send({ email: `nobody${RUN}@autotest.com` });
@@ -89,53 +95,67 @@ describe('Forgot and reset password', () => {
   test('TC-FPW-02 missing email returns 400', async () => {
     expect((await request(app).post('/api/auth/forgot-password').send({})).status).toBe(400);
   });
-  test('TC-FPW-03 reset token is stored hashed, not in plain text', async () => {
-    const r = await pool.query('SELECT token_hash FROM password_resets WHERE user_id = $1', [userId]);
+  test('TC-FPW-03 code is stored as a keyed hash, not in plain text', async () => {
+    const r = await pool.query('SELECT token_hash FROM password_resets WHERE user_id = $1 ORDER BY id DESC LIMIT 1', [userId]);
     expect(r.rows[0].token_hash).toHaveLength(64);
   });
-  test('TC-FPW-04 invalid token returns 400', async () => {
-    const res = await request(app).post('/api/auth/reset-password')
-      .send({ token: 'invalid', newPassword: 'ResetPass789', confirmPassword: 'ResetPass789' });
-    expect(res.status).toBe(400);
-    expect(res.body.code).toBe('RESET_LINK_INVALID');
+  test('TC-FPW-04 the email contains a 6-digit code and is sent only for registered emails', async () => {
+    sendMail.mockClear();
+    await request(app).post('/api/auth/forgot-password').send({ email: `nobody${RUN}@autotest.com` });
+    expect(sendMail).not.toHaveBeenCalled();
+    await request(app).post('/api/auth/forgot-password').send({ email: user.email });
+    expect(sendMail).toHaveBeenCalledTimes(1);
+    expect(sendMail.mock.calls[0][0].text).toMatch(/\b\d{6}\b/);
   });
-  test('TC-FPW-05 expired token returns 400', async () => {
-    const raw = await makeResetToken(-5);
-    const res = await request(app).post('/api/auth/reset-password')
-      .send({ token: raw, newPassword: 'ResetPass789', confirmPassword: 'ResetPass789' });
+  test('TC-FPW-05 wrong code returns 400 RESET_CODE_INVALID', async () => {
+    await makeCode(15);
+    const res = await reset({ email: user.email, code: '000000', ...good });
     expect(res.status).toBe(400);
+    expect(res.body.code).toBe('RESET_CODE_INVALID');
   });
-  test('TC-FPW-06 weak password and mismatch return 400', async () => {
-    const raw = await makeResetToken(30);
-    const weak = await request(app).post('/api/auth/reset-password').send({ token: raw, newPassword: 'weak', confirmPassword: 'weak' });
-    const mismatch = await request(app).post('/api/auth/reset-password').send({ token: raw, newPassword: 'ResetPass789', confirmPassword: 'Other789' });
+  test('TC-FPW-06 unknown email gets the same error as a wrong code', async () => {
+    const a = await reset({ email: user.email, code: '000000', ...good });
+    const b = await reset({ email: `nobody${RUN}@autotest.com`, code: '123456', ...good });
+    expect(b.status).toBe(400);
+    expect(b.body).toEqual(a.body);
+  });
+  test('TC-FPW-07 expired code returns 400', async () => {
+    await makeCode(-5);
+    expect((await reset({ email: user.email, code: '123456', ...good })).status).toBe(400);
+  });
+  test('TC-FPW-08 weak password, mismatch and bad code format return 400', async () => {
+    await makeCode(15);
+    const weak = await reset({ email: user.email, code: '123456', newPassword: 'weak', confirmPassword: 'weak' });
+    const mismatch = await reset({ email: user.email, code: '123456', newPassword: 'ResetPass789', confirmPassword: 'Other789' });
+    const format = await reset({ email: user.email, code: 'abcdef', ...good });
     expect(weak.status).toBe(400);
     expect(mismatch.status).toBe(400);
+    expect(format.status).toBe(400);
   });
-  test('TC-FPW-07 valid token resets the password', async () => {
-    const raw = await makeResetToken(30);
-    const res = await request(app).post('/api/auth/reset-password')
-      .send({ token: raw, newPassword: 'ResetPass789', confirmPassword: 'ResetPass789' });
-    expect(res.status).toBe(200);
-    const login = await request(app).post('/api/auth/login').send({ email: user.email, password: 'ResetPass789' });
-    expect(login.status).toBe(200);
-    global.usedToken = raw;
-  });
-  test('TC-FPW-08 the same token cannot be used twice', async () => {
-    const res = await request(app).post('/api/auth/reset-password')
-      .send({ token: global.usedToken, newPassword: 'AnotherPass1', confirmPassword: 'AnotherPass1' });
+  test('TC-FPW-09 code is locked after 5 wrong attempts, even if the right code is then used', async () => {
+    await makeCode(15, '654321');
+    for (let i = 0; i < 5; i++) {
+      await reset({ email: user.email, code: '000000', ...good });
+    }
+    const res = await reset({ email: user.email, code: '654321', ...good });
     expect(res.status).toBe(400);
   });
-  test('TC-FPW-09 existing sessions are invalidated after a reset', async () => {
+  test('TC-FPW-10 valid code resets the password and sends a notification', async () => {
+    await makeCode(15);
+    sendMail.mockClear();
+    const res = await reset({ email: user.email, code: '123456', ...good });
+    expect(res.status).toBe(200);
+    const login = await request(app).post('/api/auth/login').send({ username: user.username, password: 'ResetPass789' });
+    expect(login.status).toBe(200);
+    expect(sendMail).toHaveBeenCalledTimes(1);
+    expect(sendMail.mock.calls[0][0].subject).toMatch(/changed/i);
+  });
+  test('TC-FPW-11 the same code cannot be used twice', async () => {
+    const res = await reset({ email: user.email, code: '123456', newPassword: 'AnotherPass1', confirmPassword: 'AnotherPass1' });
+    expect(res.status).toBe(400);
+  });
+  test('TC-FPW-12 existing sessions are invalidated after a reset', async () => {
     const res = await request(app).post('/api/auth/logout').set('Authorization', `Bearer ${token}`);
     expect(res.status).toBe(401);
   });
 });
-
-
-
-
-
-
-
-

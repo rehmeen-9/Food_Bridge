@@ -7,8 +7,23 @@ const { sendMail } = require('../config/mailer');
 const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
 const PASSWORD_MESSAGE =
   'Password must be at least 8 characters and include an uppercase letter, a lowercase letter and a number';
-const RESET_MINUTES = Number(process.env.RESET_TOKEN_MINUTES) || 30;
-const hashToken = (t) => crypto.createHash('sha256').update(t).digest('hex');
+const RESET_MINUTES = Number(process.env.RESET_TOKEN_MINUTES) || 15;
+const MAX_ATTEMPTS = 5;
+const INVALID_MESSAGE = 'The code is invalid or has expired. Please request a new one.';
+
+// Keyed hash, because a plain hash of a 6-digit number is easy to brute-force
+const hashCode = (userId, code) =>
+  crypto.createHmac('sha256', process.env.JWT_SECRET).update(`${userId}:${code}`).digest('hex');
+const safeEqual = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+function notifyPasswordChanged(user) {
+  // Not awaited: a failing email must never block the password change
+  sendMail({
+    to: user.email,
+    subject: 'Your FoodBridge password was changed',
+    text: `Hi ${user.name},\n\nYour FoodBridge password was just changed. If this was you, no action is needed.\n\nIf it was not you, reset your password immediately using "Forgot password" on the login page.`,
+  }).catch((e) => console.error('Email failed:', e.message));
+}
 
 // ---------- Change password (logged in) ----------
 exports.changePassword = async (req, res) => {
@@ -25,7 +40,7 @@ exports.changePassword = async (req, res) => {
       return res.status(400).json({ message: PASSWORD_MESSAGE });
     }
 
-    const result = await pool.query('SELECT id, role, password_hash FROM users WHERE id = $1', [req.user.id]);
+    const result = await pool.query('SELECT id, name, email, role, password_hash FROM users WHERE id = $1', [req.user.id]);
     const user = result.rows[0];
     if (!user) return res.status(401).json({ message: 'Account not found' });
 
@@ -37,19 +52,18 @@ exports.changePassword = async (req, res) => {
     }
 
     const newHash = await bcrypt.hash(newPassword, 10);
-    // Increasing token_version invalidates every token issued before this moment
     const updated = await pool.query(
       'UPDATE users SET password_hash = $1, token_version = token_version + 1 WHERE id = $2 RETURNING token_version',
       [newHash, user.id]
     );
     await pool.query('UPDATE password_resets SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL', [user.id]);
 
-    // New token for this device so the user stays logged in here
     const token = jwt.sign(
       { id: user.id, role: user.role, tv: updated.rows[0].token_version },
       process.env.JWT_SECRET,
       { expiresIn: process.env.JWT_EXPIRES_IN || '1d' }
     );
+    notifyPasswordChanged(user);
     res.json({ message: 'Password changed successfully. Other devices have been signed out.', token });
   } catch (err) {
     console.error(err);
@@ -57,9 +71,9 @@ exports.changePassword = async (req, res) => {
   }
 };
 
-// ---------- Forgot password (logged out) ----------
+// ---------- Forgot password (logged out): email a 6-digit code ----------
 exports.forgotPassword = async (req, res) => {
-  const genericResponse = { message: 'If an account exists for that email, a reset link has been sent.' };
+  const genericResponse = { message: 'If an account exists for that email, a reset code has been sent.' };
   try {
     const email = (req.body.email || '').trim().toLowerCase();
     if (!email) return res.status(400).json({ message: 'Email is required' });
@@ -68,22 +82,20 @@ exports.forgotPassword = async (req, res) => {
     const user = result.rows[0];
 
     if (user) {
-      const rawToken = crypto.randomBytes(32).toString('hex');
-      // Only one active reset link per user
+      const code = String(crypto.randomInt(100000, 1000000)); // 6 digits
+      // Only one active code per user
       await pool.query('UPDATE password_resets SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL', [user.id]);
       await pool.query(
         `INSERT INTO password_resets (user_id, token_hash, expires_at)
          VALUES ($1, $2, NOW() + INTERVAL '${RESET_MINUTES} minutes')`,
-        [user.id, hashToken(rawToken)]
+        [user.id, hashCode(user.id, code)]
       );
 
-      const baseUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
-      const link = `${baseUrl}/reset-password.html?token=${rawToken}`;
       // Not awaited, so the response time does not reveal whether the account exists
       sendMail({
         to: user.email,
-        subject: 'Reset your FoodBridge password',
-        text: `Hi ${user.name},\n\nUse this link to reset your password. It expires in ${RESET_MINUTES} minutes and can be used once:\n\n${link}\n\nIf you did not request this, ignore this email.`,
+        subject: 'Your FoodBridge password reset code',
+        text: `Hi ${user.name},\n\nYour password reset code is:\n\n    ${code}\n\nIt expires in ${RESET_MINUTES} minutes and can be used once. Never share this code with anyone.\n\nIf you did not request this, ignore this email.`,
       }).catch((e) => console.error('Email failed:', e.message));
     }
 
@@ -94,14 +106,17 @@ exports.forgotPassword = async (req, res) => {
   }
 };
 
-// ---------- Reset password (from the emailed link) ----------
+// ---------- Reset password: email + code + new password ----------
 exports.resetPassword = async (req, res) => {
   const client = await pool.connect();
+  const invalid = () => res.status(400).json({ message: INVALID_MESSAGE, code: 'RESET_CODE_INVALID' });
   try {
-    const { token, newPassword, confirmPassword } = req.body;
+    const email = (req.body.email || '').trim().toLowerCase();
+    const code = String(req.body.code || '').trim();
+    const { newPassword, confirmPassword } = req.body;
 
-    if (!token || !newPassword || !confirmPassword) {
-      return res.status(400).json({ message: 'Token, new password and confirmation are required' });
+    if (!email || !code || !newPassword || !confirmPassword) {
+      return res.status(400).json({ message: 'Email, code, new password and confirmation are required' });
     }
     if (newPassword !== confirmPassword) {
       return res.status(400).json({ message: 'New password and confirmation do not match' });
@@ -112,18 +127,26 @@ exports.resetPassword = async (req, res) => {
 
     await client.query('BEGIN');
     const found = await client.query(
-      `SELECT id, user_id FROM password_resets
-       WHERE token_hash = $1 AND used_at IS NULL AND expires_at > NOW()
-       FOR UPDATE`,
-      [hashToken(token)]
+      `SELECT r.id, r.user_id, r.token_hash, r.attempts, u.name, u.email
+       FROM password_resets r JOIN users u ON u.id = r.user_id
+       WHERE u.email = $1 AND r.used_at IS NULL AND r.expires_at > NOW()
+       ORDER BY r.id DESC LIMIT 1
+       FOR UPDATE OF r`,
+      [email]
     );
     const reset = found.rows[0];
-    if (!reset) {
+
+    // Unknown email, no active code, expired or too many attempts: same answer for all
+    if (!reset || reset.attempts >= MAX_ATTEMPTS) {
       await client.query('ROLLBACK');
-      return res.status(400).json({
-        message: 'This reset link is invalid or has expired. Please request a new one.',
-        code: 'RESET_LINK_INVALID',
-      });
+      return invalid();
+    }
+
+    const codeOk = /^\d{6}$/.test(code) && safeEqual(hashCode(reset.user_id, code), reset.token_hash);
+    if (!codeOk) {
+      await client.query('UPDATE password_resets SET attempts = attempts + 1 WHERE id = $1', [reset.id]);
+      await client.query('COMMIT'); // keep the attempt count
+      return invalid();
     }
 
     const newHash = await bcrypt.hash(newPassword, 10);
@@ -134,6 +157,7 @@ exports.resetPassword = async (req, res) => {
     await client.query('UPDATE password_resets SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL', [reset.user_id]);
     await client.query('COMMIT');
 
+    notifyPasswordChanged(reset);
     res.json({ message: 'Password reset successful. Please log in with your new password.' });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});

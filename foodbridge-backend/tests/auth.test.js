@@ -7,10 +7,10 @@ const pool = require('../src/config/db');
 const { authenticate, authorizeRoles } = require('../src/middleware/auth');
 
 const RUN = Date.now();
-const vendor = { name: 'Test Vendor', email: `vendor${RUN}@autotest.com`, password: 'Password123', role: 'vendor' };
-const recipient = { name: 'Test Recipient', email: `recipient${RUN}@autotest.com`, password: 'Password123', role: 'recipient' };
+const vendor = { name: 'Test Vendor', username:`vendor${RUN}`, email: `vendor${RUN}@autotest.com`, password: 'Password123', role: 'vendor' };
+const recipient = { name: 'Test Recipient', username: `recipient${RUN}`, email: `recipient${RUN}@autotest.com`, password: 'Password123', role: 'recipient' };
 let vendorToken, recipientToken;
-
+const user = { name: 'Pwd Tester', username: `pwd${RUN}`, email: `pwd${RUN}@autotest.com`, password: 'Password123', role: 'vendor' };
 afterAll(async () => {
   await pool.query("DELETE FROM users WHERE email LIKE '%@autotest.com'");
   await pool.end();
@@ -65,7 +65,7 @@ describe('Registration', () => {
     const res = await request(app).post('/api/auth/register').send({ ...vendor, email: vendor.email.toUpperCase() });
     expect(res.status).toBe(409);
   });
-  test.each(['name', 'email', 'password', 'role'])('TC-REG-05 missing %s returns 400', async (field) => {
+  test.each(['name', 'username', 'email', 'password', 'role'])('TC-REG-05 missing %s returns 400', async (field) => {
     const body = { ...vendor, email: `missing${field}${RUN}@autotest.com` };
     delete body[field];
     const res = await request(app).post('/api/auth/register').send(body);
@@ -88,36 +88,50 @@ describe('Registration', () => {
     expect(r.rows[0].password_hash).not.toBe(vendor.password);
     expect(r.rows[0].password_hash.startsWith('$2')).toBe(true);
   });
+  test('TC-REG-10 duplicate username with a different email returns 409', async () => {
+    const res = await request(app).post('/api/auth/register').send({ ...vendor, email: `other${RUN}@autotest.com` });
+    expect(res.status).toBe(409);
+  });
+  test('TC-REG-11 duplicate username in a different case returns 409', async () => {
+    const res = await request(app).post('/api/auth/register')
+      .send({ ...vendor, username: vendor.username.toUpperCase(), email: `other2${RUN}@autotest.com` });
+    expect(res.status).toBe(409);
+  });
+  test.each(['ab', 'has space', 'bad!chars', 'a'.repeat(31)])('TC-REG-12 invalid username "%s" returns 400', async (username) => {
+    const res = await request(app).post('/api/auth/register')
+      .send({ ...vendor, username, email: `badname${RUN}@autotest.com` });
+    expect(res.status).toBe(400);
+  });
 });
 
 describe('Login', () => {
   test('TC-LOG-01 valid login returns token and user', async () => {
-    const res = await request(app).post('/api/auth/login').send({ email: vendor.email, password: vendor.password });
+    const res = await request(app).post('/api/auth/login').send({ username: vendor.username, password: vendor.password });
     expect(res.status).toBe(200);
     expect(res.body.token).toBeDefined();
     expect(res.body.user.role).toBe('vendor');
     vendorToken = res.body.token;
-    const r2 = await request(app).post('/api/auth/login').send({ email: recipient.email, password: recipient.password });
+    const r2 = await request(app).post('/api/auth/login').send({ username: recipient.username, password: recipient.password });
     recipientToken = r2.body.token;
   });
   test('TC-LOG-02 wrong password returns 401', async () => {
-    const res = await request(app).post('/api/auth/login').send({ email: vendor.email, password: 'WrongPass123' });
+    const res = await request(app).post('/api/auth/login').send({ username: vendor.username, password: 'WrongPass123' });
     expect(res.status).toBe(401);
   });
   test('TC-LOG-03 unknown email returns 401 with same message', async () => {
-    const a = await request(app).post('/api/auth/login').send({ email: vendor.email, password: 'WrongPass123' });
-    const b = await request(app).post('/api/auth/login').send({ email: `nobody${RUN}@autotest.com`, password: 'Password123' });
+    const a = await request(app).post('/api/auth/login').send({ username: vendor.username, password: 'WrongPass123' });
+    const b = await request(app).post('/api/auth/login').send({ username: `nobody${RUN}`, password: 'Password123' });
     expect(b.status).toBe(401);
     expect(b.body.message).toBe(a.body.message);
   });
   test('TC-LOG-04 missing email or password returns 400', async () => {
     const a = await request(app).post('/api/auth/login').send({ password: 'Password123' });
-    const b = await request(app).post('/api/auth/login').send({ email: vendor.email });
+    const b = await request(app).post('/api/auth/login').send({ username: vendor.username });
     expect(a.status).toBe(400);
     expect(b.status).toBe(400);
   });
   test('TC-LOG-05 email is case-insensitive', async () => {
-    const res = await request(app).post('/api/auth/login').send({ email: vendor.email.toUpperCase(), password: vendor.password });
+    const res = await request(app).post('/api/auth/login').send({ username: vendor.username.toUpperCase(), password: vendor.password });
     expect(res.status).toBe(200);
   });
   test('TC-LOG-06 token payload has id, role, exp and no sensitive data', async () => {
@@ -127,6 +141,10 @@ describe('Login', () => {
     expect(p.exp).toBeDefined();
     expect(p.email).toBeUndefined();
     expect(p.password_hash).toBeUndefined();
+  });
+  test('TC-LOG-07 logging in with the email instead of the username fails', async () => {
+    const res = await request(app).post('/api/auth/login').send({ username: vendor.email, password: vendor.password });
+    expect(res.status).toBe(401);
   });
 });
 
