@@ -1,4 +1,6 @@
 const router = require('express').Router();
+const { expireMiddleware } = require('../utils/expireListings');
+router.use(expireMiddleware);
 const { authenticate, authorizeRoles } = require('../middleware/auth');
 const { updateListing, getListingForEdit, deleteListing } = require('../controllers/listings.controller');
 const { getMyListings, getListing, getListingClaims } = require('../controllers/listingsView.controller');
