@@ -115,11 +115,9 @@ exports.getListingClaims = async (req, res) => {
       return res.status(403).json({ message: 'You can only view claims for your own listings' });
     }
 
-        const result = await pool.query(
+           const result = await pool.query(
       `SELECT c.id, c.quantity, c.status, c.created_at,
               u.id AS recipient_id, u.name AS recipient_name,
-              (SELECT ROUND(AVG(x.score)::numeric, 1) FROM ratings x WHERE x.ratee_id = u.id) AS trust_score,
-              (SELECT COUNT(*) FROM ratings x WHERE x.ratee_id = u.id) AS rating_count,
               (SELECT score FROM ratings x WHERE x.claim_id = c.id AND x.rater_id = $2) AS my_review
        FROM claims c
        JOIN users u ON u.id = c.recipient_id
