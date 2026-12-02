@@ -1,0 +1,29 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ratings & reviews - FoodBridge</title><link rel="stylesheet" href="shared.css"></head><body>
+<div id="nav"></div>
+<main class="wrap">
+  <div class="msg" id="msg"></div>
+  <div id="who"></div>
+  <h2>Ratings & reviews</h2>
+  <div class="box" id="reviews">Loading...</div>
+</main>
+<script src="config.js"></script><script src="foodbridge.js"></script>
+<script>
+if (FB.guard()) {
+  FB.nav('');
+  const id = new URLSearchParams(location.search).get('id');
+  const stars = n => '★'.repeat(n) + '☆'.repeat(5 - n);
+  (async () => {
+    try {
+      const d = await FB.api('/api/users/' + encodeURIComponent(id) + '/profile');
+      document.getElementById('who').innerHTML =
+        '<h1>' + FB.esc(d.user.name) + ' <span class="tag n">' + FB.esc(d.user.role) + '</span></h1>';
+      document.getElementById('reviews').innerHTML = d.reviews.length ? d.reviews.map(r =>
+        '<div class="row"><span><b style="color:#E0A100;letter-spacing:2px" title="' + FB.esc(r.score) + ' out of 5">' + stars(Number(r.score)) + '</b> ' +
+        '<span class="muted">from ' + FB.esc(r.reviewer_name) + '</span>' +
+        (r.comment ? '<br>' + FB.esc(r.comment) : '') + '</span>' +
+        '<span class="muted">' + FB.esc(new Date(r.created_at).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })) + '</span></div>').join('')
+        : '<p class="muted">No ratings yet</p>';
+    } catch (e) { FB.show(document.getElementById('msg'), e.message, 'err'); document.getElementById('reviews').remove(); }
+  })();
+}
+</script></body></html>
