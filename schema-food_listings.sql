@@ -19,6 +19,11 @@ CREATE TABLE IF NOT EXISTS food_listings (
   created_at TIMESTAMP DEFAULT NOW()
 );
 
+-- Listing map location (the code reads and writes these)
+ALTER TABLE food_listings
+  ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION,
+  ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
+
 CREATE TABLE IF NOT EXISTS claims (
   id SERIAL PRIMARY KEY,
   listing_id INTEGER NOT NULL REFERENCES food_listings(id) ON DELETE CASCADE,
@@ -36,6 +41,7 @@ CREATE TABLE IF NOT EXISTS ratings (
   score INTEGER NOT NULL CHECK (score BETWEEN 1 AND 5),
   created_at TIMESTAMP DEFAULT NOW()
 );
+
 -- Remove Food Listing: soft delete
 ALTER TABLE food_listings ADD COLUMN IF NOT EXISTS removed_at TIMESTAMPTZ;
 ALTER TABLE food_listings DROP CONSTRAINT IF EXISTS food_listings_status_check;
