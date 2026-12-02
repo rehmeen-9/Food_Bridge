@@ -1,7 +1,7 @@
 const router = require('express').Router();
 const { authenticate, authorizeRoles } = require('../middleware/auth');
 const { updateListing, getListingForEdit, deleteListing } = require('../controllers/listings.controller');
-const { getMyListings, getListing } = require('../controllers/listingsView.controller');
+const { getMyListings, getListing, getListingClaims } = require('../controllers/listingsView.controller');
 const { createListing, browseListings, nearbyListings, saveMyLocation } = require('../controllers/listingsCreate.controller');
 const { uploadListingImage, getListingImage } = require('../controllers/listingImage.controller');
 
@@ -18,6 +18,7 @@ router.get('/:id/image', getListingImage); // public on purpose, so <img> tags w
 router.post('/:id/image', authenticate, authorizeRoles('vendor'), uploadListingImage);
 
 router.get('/:id/edit', authenticate, authorizeRoles('vendor'), getListingForEdit);
+router.get('/:id/claims', authenticate, authorizeRoles('vendor'), getListingClaims);
 router.get('/:id', authenticate, getListing);
 router.put('/:id', authenticate, authorizeRoles('vendor'), updateListing);
 router.delete('/:id', authenticate, authorizeRoles('vendor'), deleteListing);
