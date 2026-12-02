@@ -13,7 +13,11 @@
     .pw-actions{display:flex;gap:10px}
     .pw-actions button{margin-top:18px}
     .pw-actions .secondary{background:#fff;border:1px solid #CDD3D0;color:#202A25}
+    .pw-actions .secondary:disabled{opacity:.45;cursor:not-allowed}
     .pw-note{font-size:12px;color:#66706A;margin:4px 0 0}
+    .pw-banner{min-height:0;margin:0 0 14px;padding:0;border-radius:10px;font-size:14px}
+    .pw-banner.ok{background:#E6F4EA;color:#1d6b3a;padding:10px 12px}
+    .pw-banner.err{background:#FBEAEA;color:#a12626;padding:10px 12px}
   </style>
 </head>
 <body>
@@ -22,6 +26,8 @@
   <main class="pw-card">
     <h1>My profile</h1>
     <p class="pw-muted" id="since">Loading your details...</p>
+
+    <p id="msg" class="pw-banner" role="status"></p>
 
     <form id="profileForm" hidden>
       <label for="name">Full name</label>
@@ -47,24 +53,46 @@
 
       <div class="pw-actions">
         <button id="saveButton" type="submit">Save changes</button>
-        <button id="resetButton" type="button" class="secondary">Cancel</button>
+        <button id="discardButton" type="button" class="secondary" disabled>Discard changes</button>
       </div>
     </form>
 
-    <p id="msg" class="pw-msg" role="alert"></p>
     <p class="pw-links"><a href="change-password.html">Change password</a></p>
+    <p class="pw-links"><a id="homeLink" href="browse.html">Back to browse food</a></p>
   </main>
 
   <script src="config.js"></script>
   <script src="foodbridge.js"></script>
   <script>
-    if (FB.guard()) { FB.nav(''); load(); }
+    if (FB.guard()) {
+      FB.nav('profile.html');
+      const vendor = localStorage.getItem('role') === 'vendor';
+      const home = document.getElementById('homeLink');
+      home.href = vendor ? 'vendor-listings.html' : 'browse.html';
+      home.textContent = vendor ? 'Back to my listings' : 'Back to browse food';
+      load();
+    }
 
     const form = document.getElementById('profileForm');
     const msg = document.getElementById('msg');
     const saveBtn = document.getElementById('saveButton');
+    const discardBtn = document.getElementById('discardButton');
+    const fields = ['name', 'username', 'phone', 'address'];
     let saved = null; // last profile returned by the server
-    function say(text, kind) { msg.textContent = text; msg.className = 'pw-msg ' + kind; }
+
+    function say(text, kind) {
+      msg.textContent = text;
+      msg.className = 'pw-banner' + (kind ? ' ' + kind : '');
+      if (text) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        msg.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+
+    function changed() {
+      return saved && fields.some((f) => document.getElementById(f).value.trim() !== (saved[f] || ''));
+    }
+    function refreshDiscard() { discardBtn.disabled = !changed(); }
 
     function fill(u) {
       saved = u;
@@ -76,6 +104,7 @@
       document.getElementById('address').value = u.address || '';
       document.getElementById('since').textContent =
         'Member since ' + new Date(u.created_at).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
+      refreshDiscard();
     }
 
     async function load() {
@@ -89,7 +118,9 @@
       }
     }
 
-    document.getElementById('resetButton').addEventListener('click', () => {
+    fields.forEach((f) => document.getElementById(f).addEventListener('input', refreshDiscard));
+
+    discardBtn.addEventListener('click', () => {
       if (saved) { fill(saved); say('', ''); }
     });
 
