@@ -27,8 +27,8 @@ exports.getListing = async (req, res) => {
 
     const result = await pool.query(
       `SELECT l.*, u.name AS vendor_name, u.phone AS vendor_phone, u.about AS vendor_about,
-              (SELECT ROUND(AVG(r.score)::numeric, 1) FROM ratings r WHERE r.vendor_id = l.vendor_id) AS trust_score,
-              (SELECT COUNT(*) FROM ratings r WHERE r.vendor_id = l.vendor_id) AS rating_count
+              (SELECT ROUND(AVG(r.score)::numeric, 1) FROM ratings r WHERE r.ratee_id = l.vendor_id) AS trust_score,
+              (SELECT COUNT(*) FROM ratings r WHERE r.ratee_id = l.vendor_id) AS rating_count
        FROM food_listings l
        JOIN users u ON u.id = l.vendor_id
        WHERE l.id = $1
@@ -78,6 +78,7 @@ exports.getListing = async (req, res) => {
       vendor_id: l.vendor_id,
       vendor_name: l.vendor_name,
       vendor: {
+        id: l.vendor_id,
         name: l.vendor_name,
         about: l.vendor_about,
         trust_score: l.trust_score === null ? null : Number(l.trust_score),

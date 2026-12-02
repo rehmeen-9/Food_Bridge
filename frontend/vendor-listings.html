@@ -1,104 +1,290 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>My listings - FoodBridge</title><link rel="stylesheet" href="shared.css"></head><body>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My listings - FoodBridge</title>
+  <link rel="stylesheet" href="shared.css">
+</head>
+<body>
+
 <div id="nav"></div>
+
 <main class="wrap">
-  <div class="top"><div><h1>My listings</h1><p class="muted" style="margin:0">Food you have posted. Edit or remove anything that has changed.</p></div>
-  <a class="btn" href="create-listing.html">Post new food</a></div>
+  <div class="top">
+    <div>
+      <h1>My listings</h1>
+      <p class="muted" style="margin:0">
+        Food you have posted. Edit or remove anything that has changed.
+      </p>
+    </div>
+    <a class="btn" href="create-listing.html">Post new food</a>
+  </div>
+
   <div class="msg" id="msg"></div>
   <div class="box" id="list"></div>
 </main>
-<script src="config.js"></script><script src="foodbridge.js"></script>
+
+<script src="config.js"></script>
+<script src="foodbridge.js"></script>
+
 <script>
 if (FB.guard('vendor')) {
   FB.nav('vendor-listings.html');
+
   const msg = document.getElementById('msg');
+
   function draw(rows) {
-    document.getElementById('list').innerHTML = rows.length ? rows.map(l =>
-      '<div class="row"><div><b>' + FB.esc(l.title) + '</b> <span class="tag n">' + FB.esc(l.status) + '</span><br>' +
-      '<span class="muted">' + FB.esc(l.quantity) + ' available. Pickup ends ' + FB.esc(FB.when(l.pickupEnd)) + '</span></div>' +
-      '<div class="acts"><a class="btn2" href="create-listing.html?id=' + encodeURIComponent(l.id) + '">Edit</a>' +
-      '<button class="btn2" data-claims="' + FB.esc(l.id) + '">View claims</button>' +
-      '<button class="btn2 danger" data-del="' + FB.esc(l.id) + '">Remove</button></div>' +
-      '<div id="claims-' + FB.esc(l.id) + '" style="flex-basis:100%"></div></div>').join('')
+    document.getElementById('list').innerHTML = rows.length
+      ? rows.map(l =>
+          '<div class="row">' +
+            '<div><b>' + FB.esc(l.title) + '</b> ' +
+              '<span class="tag n">' + FB.esc(l.status) + '</span><br>' +
+              '<span class="muted">' + FB.esc(l.quantity) +
+              ' available. Pickup ends ' + FB.esc(FB.when(l.pickupEnd)) +
+              '</span>' +
+            '</div>' +
+
+            '<div class="acts">' +
+              '<a class="btn2" href="create-listing.html?id=' +
+                encodeURIComponent(l.id) + '">Edit</a>' +
+
+              '<button class="btn2" data-claims="' +
+                FB.esc(l.id) + '">View claims</button>' +
+
+              '<button class="btn2 danger" data-del="' +
+                FB.esc(l.id) + '">Remove</button>' +
+            '</div>' +
+
+            '<div id="claims-' + FB.esc(l.id) +
+              '" style="flex-basis:100%"></div>' +
+          '</div>'
+        ).join('')
       : '<p class="empty">You have not posted anything yet.</p>';
   }
+
   async function load() {
-    try { draw(FB.list(await FB.api('/api/listings/mine'))); }
-    catch (e) { FB.show(msg, e.message, 'err'); }
+    try {
+      draw(FB.list(await FB.api('/api/listings/mine')));
+    } catch (e) {
+      FB.show(msg, e.message, 'err');
+    }
   }
-  const CLAIM_LABEL = { pending: 'Waiting for your decision', approved: 'Approved', rejected: 'Rejected', completed: 'Picked up' };
+
+  const CLAIM_LABEL = {
+    pending: 'Waiting for your decision',
+    approved: 'Approved',
+    rejected: 'Rejected',
+    completed: 'Picked up'
+  };
 
   function claimButtons(c) {
     const id = FB.esc(c.id);
+
     if (c.status === 'pending') {
-      return '<button class="btn2" data-act="approve" data-claim-id="' + id + '">Approve</button>' +
-             '<button class="btn2 danger" data-act="reject" data-claim-id="' + id + '">Reject</button>';
+      return '<button class="btn2" data-act="approve" data-claim-id="' +
+        id + '">Approve</button>' +
+        '<button class="btn2 danger" data-act="reject" data-claim-id="' +
+        id + '">Reject</button>';
     }
+
     if (c.status === 'approved') {
-      return '<button class="btn2" data-act="complete" data-claim-id="' + id + '">Confirm pickup</button>';
+      return '<button class="btn2" data-act="complete" data-claim-id="' +
+        id + '">Confirm pickup</button>';
     }
+
     return '';
   }
 
   function reviewBox(c) {
     if (c.status !== 'completed') return '';
+
     const id = FB.esc(c.id);
-    if (c.my_review) return '<div style="flex-basis:100%"><span class="tag">You rated ' + FB.esc(c.my_review) + '/5</span></div>';
-    return '<div style="flex-basis:100%;display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
-      '<select data-score="' + id + '"><option value="5">5</option><option value="4">4</option><option value="3">3</option><option value="2">2</option><option value="1">1</option></select>' +
-      '<input data-comment="' + id + '" maxlength="300" placeholder="Optional comment (max 300 characters)" style="flex:1;min-width:180px;padding:8px">' +
-      '<button class="btn2" data-act="review" data-claim-id="' + id + '">Leave review</button></div>';
+
+    if (c.my_review) {
+      return '<div style="flex-basis:100%">' +
+        '<span class="tag">You rated ' +
+        FB.esc(c.my_review) + '/5</span></div>';
+    }
+
+    return '<div style="flex-basis:100%;display:flex;gap:8px;' +
+      'flex-wrap:wrap;align-items:center">' +
+
+      '<select data-score="' + id + '" required>' +
+        '<option value="">Select rating</option>' +
+        '<option value="5">5 stars</option>' +
+        '<option value="4">4 stars</option>' +
+        '<option value="3">3 stars</option>' +
+        '<option value="2">2 stars</option>' +
+        '<option value="1">1 star</option>' +
+      '</select>' +
+
+      '<input data-comment="' + id +
+        '" maxlength="300" placeholder="Optional comment (max 300 characters)" ' +
+        'style="flex:1;min-width:180px;padding:8px">' +
+
+      '<button class="btn2" data-act="review" data-claim-id="' +
+        id + '">Leave review</button>' +
+      '</div>';
   }
 
   async function loadClaims(id) {
     const box = document.getElementById('claims-' + id);
-    const d = await FB.api('/api/listings/' + encodeURIComponent(id) + '/claims');
+
+    const d = await FB.api(
+      '/api/listings/' + encodeURIComponent(id) + '/claims'
+    );
+
     box.dataset.listing = id;
-    box.innerHTML = d.claims.length ? d.claims.map(c =>
-      '<div class="row"><span><a href="profile.html?id=' + encodeURIComponent(c.recipient_id) + '"><b>' + FB.esc(c.recipient_name) + '</b></a>' +
-      '<br><span class="muted">' + FB.esc(c.quantity) + ' requested</span></span>' +
-      '<span class="acts"><span class="tag n">' + FB.esc(CLAIM_LABEL[c.status] || c.status) + '</span>' + claimButtons(c) + '</span>' +
-      reviewBox(c) + '</div>').join('')
+
+    box.innerHTML = d.claims.length
+      ? d.claims.map(c =>
+          '<div class="row">' +
+
+            '<span>' +
+              '<a href="ratings.html?id=' +
+                encodeURIComponent(c.recipient_id) + '">' +
+                '<b>' + FB.esc(c.recipient_name) + '</b>' +
+              '</a>' +
+              '<br><span class="muted">' +
+                FB.esc(c.quantity) + ' requested' +
+              '</span>' +
+            '</span>' +
+
+            '<span class="acts">' +
+              '<span class="tag n">' +
+                FB.esc(CLAIM_LABEL[c.status] || c.status) +
+              '</span>' +
+              claimButtons(c) +
+            '</span>' +
+
+            reviewBox(c) +
+
+          '</div>'
+        ).join('')
       : '<p class="muted">No claims on this listing yet.</p>';
   }
 
   async function showClaims(id) {
     const box = document.getElementById('claims-' + id);
-    if (box.innerHTML) { box.innerHTML = ''; return; }
-    try { await loadClaims(id); } catch (err) { FB.show(msg, err.message, 'err'); }
+
+    if (box.innerHTML) {
+      box.innerHTML = '';
+      return;
+    }
+
+    try {
+      await loadClaims(id);
+    } catch (err) {
+      FB.show(msg, err.message, 'err');
+    }
   }
 
   async function claimAction(btn) {
-    const claimId = btn.dataset.claimId, act = btn.dataset.act;
+    const claimId = btn.dataset.claimId;
+    const act = btn.dataset.act;
+
     const box = btn.closest('[id^="claims-"]');
     const listingId = box.dataset.listing;
+
     let opts = { method: 'PATCH' };
-    if (act === 'reject' && !confirm('Reject this claim? The food goes back on the listing.')) return;
-    if (act === 'approve' && !confirm('Approve this claim? Any other pending claims will be rejected.')) return;
-    if (act === 'complete' && !confirm('Confirm the recipient collected the food?')) return;
-    if (act === 'review') {
-      opts = { method: 'POST', body: JSON.stringify({
-        score: Number(box.querySelector('[data-score="' + claimId + '"]').value),
-        comment: box.querySelector('[data-comment="' + claimId + '"]').value
-      }) };
+
+    if (act === 'reject' &&
+        !confirm('Reject this claim? The food goes back on the listing.')) {
+      return;
     }
+
+    if (act === 'approve' &&
+        !confirm('Approve this claim? Any other pending claims will be rejected.')) {
+      return;
+    }
+
+    if (act === 'complete' &&
+        !confirm('Confirm the recipient collected the food?')) {
+      return;
+    }
+
+    if (act === 'review') {
+      const scoreElement = box.querySelector(
+        '[data-score="' + claimId + '"]'
+      );
+
+      const commentElement = box.querySelector(
+        '[data-comment="' + claimId + '"]'
+      );
+
+      const score = scoreElement.value;
+
+      if (!score) {
+        alert('Please select a rating first.');
+        return;
+      }
+
+      opts = {
+        method: 'POST',
+        body: JSON.stringify({
+          score: Number(score),
+          comment: commentElement.value.trim()
+        })
+      };
+    }
+
     btn.disabled = true;
+
     try {
-      const r = await FB.api('/api/claims/' + encodeURIComponent(claimId) + '/' + act, opts);
+      const r = await FB.api(
+        '/api/claims/' + encodeURIComponent(claimId) + '/' + act,
+        opts
+      );
+
       FB.show(msg, r.message, 'ok');
+
       await load();
       await loadClaims(listingId);
-    } catch (err) { FB.show(msg, err.message, 'err'); btn.disabled = false; }
+
+    } catch (err) {
+      FB.show(msg, err.message, 'err');
+      btn.disabled = false;
+    }
   }
 
   document.getElementById('list').addEventListener('click', async e => {
     const t = e.target;
-    if (t.dataset.act) return claimAction(t);
-    if (t.dataset.claims) return showClaims(t.dataset.claims);
+
+    if (t.dataset.act) {
+      return claimAction(t);
+    }
+
+    if (t.dataset.claims) {
+      return showClaims(t.dataset.claims);
+    }
+
     const id = t.dataset.del;
-    if (!id || !confirm('Remove this listing? Recipients will no longer see it.')) return;
-    try { await FB.api('/api/listings/' + encodeURIComponent(id), { method: 'DELETE' }); FB.show(msg, 'Listing removed successfully.', 'ok'); load(); }
-    catch (err) { FB.show(msg, err.message, 'err'); }
+
+    if (!id ||
+        !confirm('Remove this listing? Recipients will no longer see it.')) {
+      return;
+    }
+
+    try {
+      await FB.api(
+        '/api/listings/' + encodeURIComponent(id),
+        { method: 'DELETE' }
+      );
+
+      FB.show(msg, 'Listing removed successfully.', 'ok');
+      load();
+
+    } catch (err) {
+      FB.show(msg, err.message, 'err');
+    }
   });
+
   load();
 }
-</script></body></html>
+</script>
+
+</body>
+</html>
+

@@ -1,0 +1,30 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ratings - FoodBridge</title><link rel="stylesheet" href="shared.css"></head><body>
+<div class="nav"><b>FoodBridge</b><a href="javascript:history.back()">Back</a></div>
+<div class="w"><div id="out">Loading...</div></div>
+<script src="config.js"></script>
+<script>
+function stars(n){ return '\u2605'.repeat(n) + '\u2606'.repeat(5 - n); }
+function fmtDate(d){ return new Date(d).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' }); }
+
+(async function(){
+  var out = document.getElementById('out');
+  var id = new URLSearchParams(location.search).get('id');
+  try {
+    var r = await fetch(API_URL + '/api/ratings/user/' + encodeURIComponent(id), { headers: authHeaders() });
+    var d = await r.json();
+    if (!r.ok) { out.innerHTML = '<p class="err">' + esc(d.message) + '</p>'; return; }
+
+    var head = '<h1>' + esc(d.user.name) + '</h1><p class="m"><span class="tag n">' + esc(d.user.role) + '</span> ' +
+      (d.rating_count ? 'Trust score ' + d.trust_score + ' \u00b7 ' + d.rating_count + (d.rating_count === 1 ? ' rating' : ' ratings') : 'No ratings yet') + '</p>';
+
+    var list = d.rating_count ? d.ratings.map(function(x){
+      return '<div class="box"><b style="color:#B7791F;letter-spacing:2px">' + stars(x.score) + '</b>' +
+        '<p>' + (x.comment ? esc(x.comment) : '<span class="m">No comment</span>') + '</p>' +
+        '<span class="m">' + esc(x.rater_name) + ' \u00b7 ' + esc(fmtDate(x.created_at)) + '</span></div>';
+    }).join('') : '<div class="box"><b>No ratings yet</b><p class="m">Ratings appear here after a pickup is completed.</p></div>';
+
+    out.innerHTML = head + list;
+  } catch (e) { out.innerHTML = '<p class="err">Could not reach the server.</p>'; }
+})();
+</script></body></html>

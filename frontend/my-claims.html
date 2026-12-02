@@ -1,46 +1,169 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>My claims - FoodBridge</title><link rel="stylesheet" href="shared.css"></head><body>
-<div class="nav"><b>FoodBridge</b><a href="browse.html">Browse</a><a href="my-claims.html" style="text-decoration:underline">My claims</a></div>
-<div class="w"><h1>My claims</h1><p class="m">Food you have asked to collect, and what the vendor decided.</p>
-<div id="list">Loading...</div></div>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My claims - FoodBridge</title>
+  <link rel="stylesheet" href="shared.css">
+</head>
+<body>
+
+<div class="nav">
+  <b>FoodBridge</b>
+  <a href="browse.html">Browse</a>
+  <a href="my-claims.html" style="text-decoration:underline">My claims</a>
+</div>
+
+<div class="w">
+  <h1>My claims</h1>
+  <p class="m">Food you have asked to collect, and what the vendor decided.</p>
+  <div id="list">Loading...</div>
+</div>
+
 <script src="config.js"></script>
+
 <script>
-var LABEL = { pending: 'Waiting for vendor', approved: 'Approved', rejected: 'Rejected', completed: 'Picked up' };
+var LABEL = {
+  pending: 'Waiting for vendor',
+  approved: 'Approved',
+  rejected: 'Rejected',
+  completed: 'Picked up'
+};
+
 function reviewBox(c) {
   if (c.status !== 'completed') return '';
-  if (c.my_review) return '<div class="row"><span class="tag">You rated ' + esc(c.my_review) + '/5</span></div>';
-  return '<div class="row" style="gap:8px"><select id="score-' + c.id + '"><option value="5">5</option><option value="4">4</option><option value="3">3</option><option value="2">2</option><option value="1">1</option></select>' +
-    '<input id="comment-' + c.id + '" maxlength="300" placeholder="Optional comment (max 300 characters)" style="flex:1;min-width:160px;padding:8px">' +
-    '<button data-review="' + c.id + '">Leave review</button></div>';
+
+  if (c.my_review) {
+    return '<div class="row"><span class="tag">You rated ' +
+      esc(c.my_review) + '/5</span></div>';
+  }
+
+  return '<div class="row" style="gap:8px">' +
+    '<select id="score-' + c.id + '" required>' +
+      '<option value="">Select rating</option>' +
+      '<option value="5">5 stars</option>' +
+      '<option value="4">4 stars</option>' +
+      '<option value="3">3 stars</option>' +
+      '<option value="2">2 stars</option>' +
+      '<option value="1">1 star</option>' +
+    '</select>' +
+    '<input id="comment-' + c.id +
+      '" maxlength="300" placeholder="Optional comment (max 300 characters)" style="flex:1;min-width:160px;padding:8px">' +
+    '<button data-review="' + c.id + '">Leave review</button>' +
+  '</div>';
 }
-document.addEventListener('click', async function(e){
+
+document.addEventListener('click', async function(e) {
   var id = e.target.dataset && e.target.dataset.review;
   if (!id) return;
+
+  var scoreElement = document.getElementById('score-' + id);
+  var commentElement = document.getElementById('comment-' + id);
+  var score = scoreElement.value;
+
+  if (!score) {
+    alert('Please select a rating first.');
+    return;
+  }
+
   e.target.disabled = true;
+
   try {
-    var r = await fetch(API_URL + '/api/claims/' + id + '/review', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()),
-      body: JSON.stringify({ score: Number(document.getElementById('score-' + id).value), comment: document.getElementById('comment-' + id).value }) });
-    var d = await r.json().catch(function(){ return {}; });
-    if (!r.ok) { alert(d.message || 'Could not save the review'); e.target.disabled = false; return; }
+    var r = await fetch(API_URL + '/api/claims/' + id + '/review', {
+      method: 'POST',
+      headers: Object.assign(
+        { 'Content-Type': 'application/json' },
+        authHeaders()
+      ),
+      body: JSON.stringify({
+        score: Number(score),
+        comment: commentElement.value.trim()
+      })
+    });
+
+    var d = await r.json().catch(function() {
+      return {};
+    });
+
+    if (!r.ok) {
+      alert(d.message || 'Could not save the review');
+      e.target.disabled = false;
+      return;
+    }
+
+    alert('Review submitted successfully!');
     load();
-  } catch (x) { alert('Could not reach the server.'); e.target.disabled = false; }
+
+  } catch (x) {
+    alert('Could not reach the server.');
+    e.target.disabled = false;
+  }
 });
-async function load(){
+
+async function load() {
   var box = document.getElementById('list');
+
   try {
-    var r = await fetch(API_URL + '/api/claims/mine', { headers: authHeaders() });
+    var r = await fetch(API_URL + '/api/claims/mine', {
+      headers: authHeaders()
+    });
+
     var d = await r.json();
-    if (!r.ok) { box.innerHTML = '<p class="err">' + esc(d.message) + '</p>'; return; }
-    box.innerHTML = d.claims.length ? d.claims.map(function(c){
-      return '<div class="box"><div class="row" style="border:0"><span><b>' + esc(c.title) + '</b><br><span class="m">' +
-        '<a href="profile.html?id=' + c.vendor_id + '">' + esc(c.vendor_name) + '</a> · ' + c.quantity + ' requested · Pickup: ' + esc(fmtWindow(c.pickup_start, c.pickup_end)) +
-        '</span></span><span class="tag' + (c.status === 'approved' ? '' : ' n') + '">' + esc(LABEL[c.status] || c.status) + '</span></div>' +
-        (c.pickup_address ? '<div class="row"><span>Address</span><b>' + esc(c.pickup_address) + '</b></div>' : '') +
-        (c.vendor_phone ? '<div class="row"><span>Phone</span><b>' + esc(c.vendor_phone) + '</b></div>' : '') +
-        reviewBox(c) +
-        '<a class="link" href="listing-details.html?id=' + c.listing_id + '">View listing</a></div>';
-    }).join('') : '<div class="box"><b>No claims yet</b><p class="m">Browse food and claim something to see it here.</p></div>';
-  } catch (x) { box.innerHTML = '<p class="err">Could not reach the server.</p>'; }
+
+    if (!r.ok) {
+      box.innerHTML = '<p class="err">' + esc(d.message) + '</p>';
+      return;
+    }
+
+    box.innerHTML = d.claims.length
+      ? d.claims.map(function(c) {
+          return '<div class="box">' +
+            '<div class="row" style="border:0">' +
+              '<span><b>' + esc(c.title) + '</b><br>' +
+                '<span class="m">' +
+                  '<a href="ratings.html?id=' + encodeURIComponent(c.vendor_id) + '">' +
+                    esc(c.vendor_name) +
+                  '</a> · ' + c.quantity +
+                  ' requested · Pickup: ' +
+                  esc(fmtWindow(c.pickup_start, c.pickup_end)) +
+                '</span>' +
+              '</span>' +
+              '<span class="tag' +
+                (c.status === 'approved' ? '' : ' n') + '">' +
+                esc(LABEL[c.status] || c.status) +
+              '</span>' +
+            '</div>' +
+
+            (c.pickup_address
+              ? '<div class="row"><span>Address</span><b>' +
+                  esc(c.pickup_address) + '</b></div>'
+              : '') +
+
+            (c.vendor_phone
+              ? '<div class="row"><span>Phone</span><b>' +
+                  esc(c.vendor_phone) + '</b></div>'
+              : '') +
+
+            reviewBox(c) +
+
+            '<a class="link" href="listing-details.html?id=' +
+              c.listing_id + '">View listing</a>' +
+          '</div>';
+        }).join('')
+      : '<div class="box"><b>No claims yet</b>' +
+          '<p class="m">Browse food and claim something to see it here.</p>' +
+        '</div>';
+
+  } catch (x) {
+    box.innerHTML = '<p class="err">Could not reach the server.</p>';
+  }
 }
+
 load();
-</script></body></html>
+</script>
+
+</body>
+</html>
+
+

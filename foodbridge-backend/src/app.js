@@ -1,3 +1,4 @@
+
 const express = require('express');
 const cors = require('cors');
 
@@ -7,6 +8,7 @@ const pool = require('./config/db');
 app.use(cors());
 app.use(express.json());
 
+// Basic health check
 app.get('/health', (req, res) => {
     res.json({ status: 'ok' });
 });
@@ -28,14 +30,18 @@ app.get('/health/db', async (req, res) => {
     }
 });
 
+// Test authentication server
 app.get('/test-auth', (req, res) => {
     res.json({ message: 'Auth server is working!' });
 });
 
+// API routes
 app.use('/api/auth', require('./routes/auth.routes'));
 app.use('/api/listings', require('./routes/listings.routes'));
 app.use('/api/claims', require('./routes/claims.routes'));
 app.use('/api/users', require('./routes/users.routes'));
+app.use('/api/ratings', require('./routes/ratingsView.routes'));
 
 module.exports = app;
+
 
