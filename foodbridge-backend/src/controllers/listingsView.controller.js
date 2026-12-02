@@ -6,7 +6,7 @@ exports.getMyListings = async (req, res) => {
       `SELECT *
        FROM food_listings
        WHERE vendor_id = $1
-         AND status <> 'removed'  -- ADDED
+         AND status <> 'removed'
        ORDER BY created_at DESC`,
       [req.user.id]
     );
@@ -102,31 +102,29 @@ exports.getListing = async (req, res) => {
   }
 };
 
-// ADDED: whole function
-exports.removeListing = async (req, res) => {
+// GET /api/listings/:id/claims   (vendor who owns the listing)
+// Who has claimed this listing, and how much.
+exports.getListingClaims = async (req, res) => {
   try {
-    const { rows } = await pool.query(
-      'SELECT vendor_id, status FROM food_listings WHERE id = $1',
-      [req.params.id]
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) return res.status(404).json({ message: 'Listing not found' });
+
+    const found = await pool.query('SELECT vendor_id FROM food_listings WHERE id = $1', [id]);
+    if (found.rows.length === 0) return res.status(404).json({ message: 'Listing not found' });
+    if (found.rows[0].vendor_id !== req.user.id) {
+      return res.status(403).json({ message: 'You can only view claims for your own listings' });
+    }
+
+    const result = await pool.query(
+      `SELECT c.id, c.quantity, c.status, c.created_at,
+              u.id AS recipient_id, u.name AS recipient_name
+       FROM claims c
+       JOIN users u ON u.id = c.recipient_id
+       WHERE c.listing_id = $1
+       ORDER BY c.created_at DESC`,
+      [id]
     );
-    const listing = rows[0];
-
-    if (!listing || listing.status === 'removed') {
-      return res.status(404).json({ message: 'Listing not found' });
-    }
-    if (listing.vendor_id !== req.user.id) {
-      return res.status(403).json({ message: 'You can only remove your own listings' });
-    }
-    if (listing.status === 'reserved') {
-      return res.status(409).json({ message: 'Listing has an active reservation' });
-    }
-
-    await pool.query(
-      "UPDATE food_listings SET status = 'removed', removed_at = NOW() WHERE id = $1",
-      [req.params.id]
-    );
-
-    res.json({ message: 'Listing removed successfully' });
+    res.json({ claims: result.rows });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Server error' });
