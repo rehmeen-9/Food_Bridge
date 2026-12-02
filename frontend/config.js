@@ -1,5 +1,6 @@
 // Change this to your Render URL once the backend is deployed
 const API_URL = 'https://food-bridge-m684.onrender.com';
+//const API_URL = 'http://localhost:5000';
 
 // The login page should save these after a successful login:
 //   localStorage.setItem('token', data.token);
