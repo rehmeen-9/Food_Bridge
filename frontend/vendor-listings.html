@@ -16,17 +16,33 @@ if (FB.guard('vendor')) {
       '<div class="row"><div><b>' + FB.esc(l.title) + '</b> <span class="tag n">' + FB.esc(l.status) + '</span><br>' +
       '<span class="muted">' + FB.esc(l.quantity) + ' available. Pickup ends ' + FB.esc(FB.when(l.pickupEnd)) + '</span></div>' +
       '<div class="acts"><a class="btn2" href="create-listing.html?id=' + encodeURIComponent(l.id) + '">Edit</a>' +
-      '<button class="btn2 danger" data-del="' + FB.esc(l.id) + '">Delete</button></div></div>').join('')
+      '<button class="btn2" data-claims="' + FB.esc(l.id) + '">View claims</button>' +
+      '<button class="btn2 danger" data-del="' + FB.esc(l.id) + '">Remove</button></div>' +
+      '<div id="claims-' + FB.esc(l.id) + '" style="flex-basis:100%"></div></div>').join('')
       : '<p class="empty">You have not posted anything yet.</p>';
   }
   async function load() {
     try { draw(FB.list(await FB.api('/api/listings/mine'))); }
     catch (e) { FB.show(msg, e.message, 'err'); }
   }
+  const CLAIM_LABEL = { pending: 'Waiting for your decision', approved: 'Approved', rejected: 'Rejected', completed: 'Picked up' };
+  async function showClaims(id) {
+    const box = document.getElementById('claims-' + id);
+    if (box.innerHTML) { box.innerHTML = ''; return; } // click again to hide
+    try {
+      const d = await FB.api('/api/listings/' + encodeURIComponent(id) + '/claims');
+      box.innerHTML = d.claims.length ? d.claims.map(c =>
+        '<div class="row"><span><b>' + FB.esc(c.recipient_name) + '</b><br><span class="muted">' +
+        FB.esc(c.quantity) + ' requested</span></span><span class="tag n">' +
+        FB.esc(CLAIM_LABEL[c.status] || c.status) + '</span></div>').join('')
+        : '<p class="muted">No claims on this listing yet.</p>';
+    } catch (err) { FB.show(msg, err.message, 'err'); }
+  }
   document.getElementById('list').addEventListener('click', async e => {
+    if (e.target.dataset.claims) return showClaims(e.target.dataset.claims);
     const id = e.target.dataset.del;
-    if (!id || !confirm('Delete this listing?')) return;
-    try { await FB.api('/api/listings/' + encodeURIComponent(id), { method: 'DELETE' }); FB.show(msg, 'Listing deleted.', 'ok'); load(); }
+    if (!id || !confirm('Remove this listing? Recipients will no longer see it.')) return;
+    try { await FB.api('/api/listings/' + encodeURIComponent(id), { method: 'DELETE' }); FB.show(msg, 'Listing removed successfully.', 'ok'); load(); }
     catch (err) { FB.show(msg, err.message, 'err'); }
   });
   load();
