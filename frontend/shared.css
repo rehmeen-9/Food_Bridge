@@ -23,6 +23,30 @@ h1,h2{font:400 30px/1.1 'DM Serif Display',Georgia,serif;margin:0 0 4px}
 .btn.danger,.btn2.danger{color:var(--bad);border-color:var(--bad)}
 .btn[disabled]{opacity:.5;cursor:not-allowed}
 
+.filter-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 14px;
+}
+
+.clear-btn {
+  background: transparent;
+  border: none;
+  color: #555;
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 5px 8px;
+}
+
+.clear-btn:hover {
+  color: #222;
+}
+
+
+
 label{font-weight:700;font-size:13px}
 .in{display:block;width:100%;border:1px solid var(--field);border-radius:10px;padding:9px 11px;font:inherit;margin:4px 0 14px;background:#fff;color:var(--forest)}
 textarea.in{min-height:96px;resize:vertical}
