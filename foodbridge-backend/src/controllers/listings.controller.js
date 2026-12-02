@@ -174,37 +174,39 @@ exports.updateListing = async (req, res) => {
   }
 };
 
+// DELETE /api/listings/:id   (vendor who owns the listing)
+// Soft delete: the row stays (claims and history keep working) but recipients never see it again.
 exports.deleteListing = async (req, res) => {
   try {
-    const result = await pool.query(
-      'DELETE FROM food_listings WHERE id = $1 AND vendor_id = $2 RETURNING id',
-      [req.params.id, req.user.id]
-    );
-    if (result.rows.length === 0) {
-      return res.status(403).json({ message: 'Listing not found or you do not own it' });
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ message: 'Invalid listing id' });
+
+    const found = await pool.query('SELECT vendor_id, status FROM food_listings WHERE id = $1', [id]);
+    const listing = found.rows[0];
+
+    if (!listing || listing.status === 'removed') {
+      return res.status(404).json({ message: 'Listing not found' });
     }
-    res.json({ message: 'Listing deleted' });
+    if (listing.vendor_id !== req.user.id) {
+      return res.status(403).json({ message: 'You can only remove your own listings' });
+    }
+    if (listing.status === 'completed') {
+      return res.status(409).json({ message: "A completed listing can't be removed" });
+    }
+
+    // Don't pull food out from under a recipient who is waiting on, or approved for, a pickup
+    const active = await pool.query(
+      "SELECT 1 FROM claims WHERE listing_id = $1 AND status IN ('pending', 'approved') LIMIT 1",
+      [id]
+    );
+    if (active.rows.length) {
+      return res.status(409).json({ message: 'This listing has active claims. Resolve them before removing it' });
+    }
+
+    await pool.query("UPDATE food_listings SET status = 'removed', removed_at = NOW() WHERE id = $1", [id]);
+    res.json({ message: 'Listing removed' });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Server error' });
   }
-};
-exports.removeListing = async (req, res) => {
-  const { id } = req.params;
-  const { rows } = await pool.query(
-    'SELECT vendor_id, status FROM listings WHERE id = $1', [id]
-  );
-  const listing = rows[0];
-
-  if (!listing || listing.status === 'removed')
-    return res.status(404).json({ error: 'Listing not found' });
-  if (listing.vendor_id !== req.user.id)
-    return res.status(403).json({ error: 'You can only remove your own listings' });
-  if (listing.status === 'reserved')
-    return res.status(409).json({ error: 'Listing has an active reservation' });
-
-  await pool.query(
-    "UPDATE listings SET status = 'removed', removed_at = NOW() WHERE id = $1", [id]
-  );
-  res.json({ message: 'Listing removed successfully' });
 };
