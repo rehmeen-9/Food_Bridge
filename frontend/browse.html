@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,6 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Browse food - FoodBridge</title>
   <link rel="stylesheet" href="shared.css">
+  <style>
+    .win-label{font-size:13px;font-weight:700;margin:14px 0 6px}
+    .win-custom{display:none;gap:12px;flex-wrap:wrap;align-items:flex-end;margin:4px 0 10px}
+    .win-custom label{display:block;font-weight:700;font-size:13px;margin-bottom:4px}
+    .win-custom input{border:1px solid var(--field);border-radius:10px;padding:8px 10px;font:inherit;background:#fff;color:var(--forest)}
+    .win-note{font-size:13px;color:var(--bad);margin:0 0 8px;min-height:0}
+  </style>
 </head>
 <body>
 
@@ -33,6 +39,14 @@
 
   <div id="chips" role="group" aria-label="Filter by food type"></div>
 
+  <div class="win-label">Pickup time</div>
+  <div id="winchips" role="group" aria-label="Filter by pickup time"></div>
+  <div class="win-custom" id="custom">
+    <div><label for="from">From</label><input id="from" type="datetime-local"></div>
+    <div><label for="to">To</label><input id="to" type="datetime-local"></div>
+  </div>
+  <p class="win-note" id="winnote" role="alert"></p>
+
   <div class="filter-status">
     <span id="count" class="muted" aria-live="polite"></span>
     <button class="clear-btn" id="clear" type="button" style="display:none">
@@ -53,26 +67,65 @@ if (FB.guard('recipient')) {
 
   // Same options as the food type list on create-listing.html
   const TYPES = ['All', 'Meals', 'Bakery', 'Produce', 'Packaged', 'Other'];
+  const WINDOWS = [['any', 'Any time'], ['hour', 'Next 1 hour'], ['today', 'Today'], ['custom', 'Custom range']];
 
-  let all = [], selected = new Set(), nearMode = false;
+  let all = [], selected = new Set(), nearMode = false, win = 'any';
 
   const q = document.getElementById('q');
   const msg = document.getElementById('msg');
   const btn = document.getElementById('near');
   const clearBtn = document.getElementById('clear');
   const count = document.getElementById('count');
+  const winNote = document.getElementById('winnote');
+
+  // The selected time range as [start, end], or null when no time filter applies
+  function range() {
+    const now = new Date();
+    winNote.textContent = '';
+
+    if (win === 'hour') return [now, new Date(now.getTime() + 60 * 60 * 1000)];
+
+    if (win === 'today') {
+      const end = new Date(now);
+      end.setHours(23, 59, 59, 999);
+      return [now, end];
+    }
+
+    if (win === 'custom') {
+      const f = document.getElementById('from').value;
+      const t = document.getElementById('to').value;
+      if (!f || !t) { winNote.textContent = 'Choose a start and an end time to filter.'; return null; }
+      const a = new Date(f), b = new Date(t);
+      if (isNaN(a) || isNaN(b) || b <= a) { winNote.textContent = 'The end time must be after the start time.'; return null; }
+      return [a, b];
+    }
+    return null;
+  }
+
+  // A listing matches when its pickup window overlaps the selected range
+  function inWindow(l, r) {
+    if (!r) return true;
+    const end = new Date(l.pickupEnd);
+    if (isNaN(end)) return false;
+    const start = l.pickupStart ? new Date(l.pickupStart) : null;
+    const startsInTime = !start || isNaN(start) || start <= r[1];
+    return startsInTime && end >= r[0];
+  }
 
   function filtersOn() {
     return (selected.size > 0 && !selected.has('All')) ||
-           q.value.trim() !== '';
+           q.value.trim() !== '' ||
+           win !== 'any';
   }
 
   function draw() {
     const t = q.value.toLowerCase().trim();
+    const r = range();
 
     const rows = all.filter(l =>
       (selected.has('All') || selected.size === 0 || selected.has(l.category)) &&
-      (l.title + ' ' + l.vendor).toLowerCase().includes(t)
+      (l.title + ' ' + l.vendor).toLowerCase().includes(t) &&
+      inWindow(l, r)
     );
 
     document.getElementById('grid').innerHTML = rows.length
@@ -119,6 +172,14 @@ if (FB.guard('recipient')) {
         '" aria-pressed="' + active + '">' +
         c + '</button>';
     }).join('');
+  }
+
+  function winChips() {
+    document.getElementById('winchips').innerHTML = WINDOWS.map(w =>
+      '<button type="button" class="chip' + (win === w[0] ? ' on' : '') +
+      '" data-w="' + w[0] + '" aria-pressed="' + (win === w[0]) + '">' + w[1] + '</button>'
+    ).join('');
+    document.getElementById('custom').style.display = win === 'custom' ? 'flex' : 'none';
   }
 
   async function load(url) {
@@ -193,11 +254,34 @@ if (FB.guard('recipient')) {
     draw();
   });
 
+  // Pickup time selection: one option at a time
+  document.getElementById('winchips').addEventListener('click', e => {
+    const w = e.target.dataset.w;
+    if (!w) return;
+    win = w;
+
+    if (win === 'custom' && !document.getElementById('from').value) {
+      const now = new Date();
+      document.getElementById('from').value = FB.toInput(now);
+      document.getElementById('to').value = FB.toInput(new Date(now.getTime() + 3 * 60 * 60 * 1000));
+    }
+
+    winChips();
+    draw();
+  });
+
+  document.getElementById('from').addEventListener('input', draw);
+  document.getElementById('to').addEventListener('input', draw);
+
   // Clear all filters and search
   clearBtn.addEventListener('click', () => {
     selected.clear();
     q.value = '';
+    win = 'any';
+    document.getElementById('from').value = '';
+    document.getElementById('to').value = '';
     chips();
+    winChips();
     draw();
   });
 
@@ -205,6 +289,7 @@ if (FB.guard('recipient')) {
   q.addEventListener('input', draw);
 
   chips();
+  winChips();
   load('/api/listings');
 }
 </script>
