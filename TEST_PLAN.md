@@ -311,10 +311,10 @@ Fill the **Run** counts in from the output of `npm test` and from the manual cas
 |---|---|---|---|---|
 | Automated: auth, registration, login, logout, RBAC (`auth.test.js`) | 47 | 47 | 0 | 0 |
 | Automated: change and reset password (`password.test.js`) | 24 | 24 | 0 | 0 |
-| Automated: profile (`profile.test.js`) | 18 | [fill] | [fill] | [fill] |
-| Automated: expiry (`expiry.test.js`) | 9 | [fill] | [fill] | [fill] |
-| Manual: infrastructure | 8 | [fill] | [fill] | [fill] |
-| Manual: user interface | 28 | [fill] | [fill] | [fill] |
+| Automated: profile (`profile.test.js`) | 18 | 18 | [0 | 0 |
+| Automated: expiry (`expiry.test.js`) | 9 | 9 | 0 | 0 |
+| Manual: infrastructure | 8 | 8 | 0 | 0 |
+| Manual: user interface | 28 | 28 | 0 | 0 |
 
 *The totals count each parameterised case separately (for example the four weak passwords in TC-REG-07). Always use the number Jest prints.*
 
