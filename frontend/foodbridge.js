@@ -43,7 +43,7 @@ const FB = {
   when(v) { if (!v) return 'Not set'; const t = new Date(v); return isNaN(t) ? v : t.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' }); },
 
   photo(l, h) {
-    const src = l.photo || (API_URL + '/api/listings/' + encodeURIComponent(l.id) + '/image');
+    const src = photoSrc(l.photo) || (API_URL + '/api/listings/' + encodeURIComponent(l.id) + '/image');
     return '<div class="ph" style="position:relative;min-height:' + h + 'px">No photo<img alt="" src="' + FB.esc(src) +
       '" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></div>';
   },
