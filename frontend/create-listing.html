@@ -12,9 +12,17 @@
     <label for="pickup_start">Pickup starts</label><input class="in" id="pickup_start" type="datetime-local" required>
     <label for="pickup_end">Pickup ends</label><input class="in" id="pickup_end" type="datetime-local" required>
     <label for="pickup_address">Pickup address</label><input class="in" id="pickup_address" required placeholder="Shop, area, city">
-    <button class="btn2" type="button" id="loc" style="margin:-6px 0 14px">Use my current location for distance search</button>
-    <span class="muted" id="locnote"></span>
-    <label for="photo_url">Photo link (optional)</label><input class="in" id="photo_url" type="url" placeholder="https://...">
+    <p class="muted" style="margin:-8px 0 12px">Recipients see this only after you approve their claim.</p>
+
+    <label>Pickup location on the map</label>
+    <button class="btn2" type="button" id="loc" style="margin:4px 0 8px">Use my current location</button>
+    <p class="muted" id="locnote" style="margin:0 0 14px">Do this at the pickup spot. It is used to show recipients how far away your food is. The exact point is never shown to them.</p>
+
+    <label for="photo">Photo (optional)</label>
+    <input class="in" id="photo" type="file" accept="image/jpeg,image/png,image/webp">
+    <img id="preview" alt="" style="display:none;width:100%;max-height:220px;object-fit:cover;border-radius:12px;margin:-6px 0 8px">
+    <p class="muted" style="margin:0 0 14px">JPG, PNG or WebP, up to 3 MB.</p>
+
     <label for="description">Details</label><textarea class="in" id="description" placeholder="Storage, allergens, how many people it feeds"></textarea>
     <button class="btn" id="go" type="submit">Post listing</button>
     <a class="btn2" href="vendor-listings.html">Cancel</a>
@@ -26,33 +34,74 @@ if (FB.guard('vendor')) {
   FB.nav('create-listing.html');
   const id = new URLSearchParams(location.search).get('id');
   const msg = document.getElementById('msg'), F = n => document.getElementById(n);
-  const text = ['title', 'food_type', 'quantity', 'pickup_address', 'photo_url', 'description'];
+  const text = ['title', 'food_type', 'quantity', 'pickup_address', 'description'];
   let coords = null;
-  F('loc').onclick = () => navigator.geolocation
-    ? navigator.geolocation.getCurrentPosition(p => { coords = { latitude: p.coords.latitude, longitude: p.coords.longitude }; F('locnote').textContent = 'Location captured.'; },
-        () => F('locnote').textContent = 'Location was blocked by the browser.')
-    : F('locnote').textContent = 'Location is not supported here.';
+
+  function showMsg(t, k) { FB.show(msg, t, k); msg.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+
+  function setCoords(lat, lng) {
+    coords = { latitude: lat, longitude: lng };
+    F('locnote').textContent = 'Location saved ✓ (' + lat.toFixed(4) + ', ' + lng.toFixed(4) + ')';
+    F('loc').textContent = 'Update location';
+  }
+
+  F('loc').onclick = () => {
+    if (!navigator.geolocation) { F('locnote').textContent = 'Location is not supported by this browser.'; return; }
+    F('loc').disabled = true; F('locnote').textContent = 'Getting your location...';
+    navigator.geolocation.getCurrentPosition(
+      p => { F('loc').disabled = false; setCoords(p.coords.latitude, p.coords.longitude); },
+      () => { F('loc').disabled = false; F('locnote').textContent = 'Location was blocked. Allow location access in your browser and try again.'; },
+      { enableHighAccuracy: true, timeout: 15000 }
+    );
+  };
+
+  // Photo: check the file in the browser, then show a preview
+  F('photo').addEventListener('change', () => {
+    const file = F('photo').files[0];
+    const err = checkImageFile(file);
+    if (err) { showMsg(err, 'err'); F('photo').value = ''; F('preview').style.display = 'none'; return; }
+    msg.className = 'msg';
+    if (file) { F('preview').src = URL.createObjectURL(file); F('preview').style.display = 'block'; }
+  });
+
   if (id) {
     F('h').textContent = 'Edit listing'; F('go').textContent = 'Save changes';
     FB.api('/api/listings/' + encodeURIComponent(id) + '/edit').then(d => {
       const l = FB.one(d);
       F('title').value = l.title; F('food_type').value = l.category || 'Other'; F('quantity').value = l.quantity;
-      F('pickup_address').value = l.address; F('photo_url').value = l.photo; F('description').value = l.description;
+      F('pickup_address').value = l.address; F('description').value = l.description;
       F('pickup_start').value = FB.toInput(l.pickupStart); F('pickup_end').value = FB.toInput(l.pickupEnd);
-    }).catch(e => FB.show(msg, e.message, 'err'));
+      // keep the saved location so editing does not erase it
+      if (l.raw.latitude != null && l.raw.longitude != null) setCoords(Number(l.raw.latitude), Number(l.raw.longitude));
+      const src = photoSrc(l.photo);
+      if (src) { F('preview').src = src; F('preview').style.display = 'block'; }
+    }).catch(e => showMsg(e.message, 'err'));
   }
+
   F('f').addEventListener('submit', async e => {
     e.preventDefault();
+    if (!coords) { showMsg('Please tap "Use my current location" so recipients can see how far your food is.', 'err'); return; }
     const body = {}; text.forEach(n => body[n] = F(n).value);
     body.quantity = Number(body.quantity);
     body.pickup_start = new Date(F('pickup_start').value).toISOString();
     body.pickup_end = new Date(F('pickup_end').value).toISOString();
-    if (coords) Object.assign(body, coords);
+    Object.assign(body, coords);
+    const file = F('photo').files[0];
     F('go').disabled = true;
     try {
-      await FB.api(id ? '/api/listings/' + encodeURIComponent(id) : '/api/listings', { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) });
+      const d = await FB.api(id ? '/api/listings/' + encodeURIComponent(id) : '/api/listings', { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) });
+      const listingId = id || (d.listing && d.listing.id);
+      if (file && listingId) {
+        F('go').textContent = 'Uploading photo...';
+        const up = await uploadListingImage(listingId, file);
+        if (!up.ok) {
+          showMsg('Your listing was saved, but the photo was not uploaded: ' + up.message + ' You can add it from Edit.', 'err');
+          setTimeout(() => { location.href = 'vendor-listings.html'; }, 3500);
+          return;
+        }
+      }
       location.href = 'vendor-listings.html';
-    } catch (err) { FB.show(msg, err.message, 'err'); F('go').disabled = false; }
+    } catch (err) { showMsg(err.message, 'err'); F('go').disabled = false; F('go').textContent = id ? 'Save changes' : 'Post listing'; }
   });
 }
 </script></body></html>
