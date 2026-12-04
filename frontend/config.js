@@ -12,9 +12,19 @@ function esc(t) {
   return String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 function fmtWindow(start, end) {
-  const o = { weekday: 'short', hour: 'numeric', minute: '2-digit' };
-  const e = new Date(end).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  return (start ? new Date(start).toLocaleString([], o) + ' to ' : 'Until ') + e;
+  const e = new Date(end);
+  if (isNaN(e)) return 'Not set';
+  const now = new Date();
+  const day = (d) => {
+    const o = { weekday: 'short', day: 'numeric', month: 'short' };
+    if (d.getFullYear() !== now.getFullYear()) o.year = 'numeric';
+    return d.toLocaleDateString([], o);
+  };
+  const time = (d) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const s = start ? new Date(start) : null;
+  if (!s || isNaN(s)) return 'Until ' + day(e) + ', ' + time(e);
+  if (s.toDateString() === e.toDateString()) return day(s) + ', ' + time(s) + ' to ' + time(e);
+  return day(s) + ', ' + time(s) + ' to ' + day(e) + ', ' + time(e);
 }
 // ---------- listing images ----------
 const MAX_IMAGE_MB = 3;
