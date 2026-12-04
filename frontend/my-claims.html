@@ -1,258 +1,266 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>My claims - FoodBridge</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="shared.css">
+  <style>
+    .mc-page{max-width:760px;margin:0 auto;padding:24px 16px 60px;color:#202A25;font:15px/1.5 'DM Sans',system-ui,sans-serif}
+    .mc-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+    .mc-title{font:400 34px/1.1 'DM Serif Display',Georgia,serif;margin:0}
+    .mc-sub{color:#66706A;font-size:14px;margin:4px 0 0}
+    .mc-links{display:flex;gap:8px}
+    .mc-links a{border:1px solid #CDD3D0;border-radius:99px;padding:6px 14px;font-size:13px;text-decoration:none;color:#202A25}
+    .mc-links a:hover{border-color:#1B4A30}
+    .mc-msg{display:none;border-radius:10px;padding:10px 12px;margin:14px 0 0;font-size:14px}
+    .mc-msg.show{display:block}
+    .mc-msg.ok{background:#E6F4EA;color:#1d6b3a}
+    .mc-msg.err{background:#FBEAEA;color:#a12626}
+    .mc-h{display:flex;align-items:center;gap:10px;font:400 22px/1.2 'DM Serif Display',Georgia,serif;margin:32px 0 12px}
+    .mc-count{background:#EEF0EF;color:#444;border-radius:99px;padding:1px 10px;font:700 12px 'DM Sans',sans-serif}
+    .mc-card{border:1px solid #E4E7E5;border-left:5px solid #CDD3D0;border-radius:14px;padding:16px;margin-bottom:14px;background:#fff}
+    .mc-card.pending{border-left-color:#E0A526}
+    .mc-card.approved{border-left-color:#3E9B63}
+    .mc-card.completed{border-left-color:#202A25}
+    .mc-card.rejected{border-left-color:#c75050}
+    .mc-card.cancelled{border-left-color:#B7BDBA}
+    .mc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+    .mc-name{font-size:18px;font-weight:700;margin:0}
+    .mc-meta{color:#66706A;font-size:14px;margin:2px 0 0}
+    .mc-meta a{color:#202A25;font-weight:700}
+    .mc-pill{border-radius:99px;padding:4px 12px;font-size:12px;font-weight:700;white-space:nowrap}
+    .mc-pill.pending{background:#FFF4D6;color:#7a5600}
+    .mc-pill.approved{background:#A9D6B8;color:#10281B}
+    .mc-pill.completed{background:#202A25;color:#fff}
+    .mc-pill.rejected{background:#FBEAEA;color:#a12626}
+    .mc-pill.cancelled{background:#EEF0EF;color:#555}
+    .mc-window{background:#202A25;color:#fff;border-radius:12px;padding:12px 14px;margin:14px 0 0}
+    .mc-window small{display:block;color:#A9D6B8;font-size:12px}
+    .mc-window b{font-size:16px}
+    .mc-quiet{color:#66706A;font-size:13px;margin:10px 0 0}
+    .mc-contact{border:2px solid #A9D6B8;background:#F3FAF5;border-radius:12px;padding:12px 14px;margin:12px 0 0}
+    .mc-contact h4{margin:0 0 4px;font-size:14px}
+    .mc-line{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+    .mc-line + .mc-line{border-top:1px solid #DDEBE1}
+    .mc-line span{color:#66706A}
+    .mc-line b{text-align:right}
+    .mc-wait{background:#FFF8E6;border:2px solid #F0D58A;color:#7a5600;border-radius:12px;padding:10px 14px;margin:12px 0 0;font-size:13px}
+    .mc-review{background:#F7F8F7;border-radius:12px;padding:12px;margin-top:12px}
+    .mc-review h4{margin:0 0 8px;font-size:14px}
+    .mc-review .mc-fields{display:flex;gap:8px;flex-wrap:wrap}
+    .mc-review select,.mc-review input{border:1px solid #CDD3D0;border-radius:10px;padding:9px 10px;font:inherit;background:#fff}
+    .mc-review input{flex:1;min-width:160px}
+    .mc-rated{display:inline-block;background:#FFF4D6;color:#7a5600;border-radius:99px;padding:4px 12px;font-size:13px;font-weight:700;margin-top:12px}
+    .mc-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+    .mc-btn{border:1px solid #202A25;background:none;color:#202A25;border-radius:99px;padding:8px 16px;font:500 14px 'DM Sans',sans-serif;text-decoration:none;cursor:pointer}
+    .mc-btn.primary{background:#A9D6B8;border-color:#A9D6B8;color:#10281B;font-weight:700}
+    .mc-btn.danger{color:#a12626;border-color:#a12626}
+    .mc-btn:disabled{opacity:.55;cursor:not-allowed}
+    .mc-empty{border:1px dashed #CDD3D0;border-radius:14px;padding:22px;text-align:center;color:#66706A;font-size:14px}
+    .mc-err{color:#a12626}
+    @media(max-width:560px){.mc-title{font-size:28px}}
+  </style>
 </head>
 <body>
 
-<div class="nav">
-  <b>FoodBridge</b>
-  <a href="browse.html">Browse</a>
-  <a href="my-claims.html" style="text-decoration:underline">My claims</a>
-  <a href="notifications.html">Notifications</a>
-</div>
+<div id="nav"></div>
 
-<div class="w">
-  <h1>My claims</h1>
-  <p class="m">Food you have asked to collect, and what the vendor decided.</p>
-  <div id="list">Loading...</div>
-</div>
+<main class="mc-page">
+  <div class="mc-head">
+    <div>
+      <h1 class="mc-title">My claims</h1>
+      <p class="mc-sub">Food you have asked to collect, and what the vendor decided.</p>
+    </div>
+    <div class="mc-links">
+      <a href="browse.html">Browse food</a>
+      <a href="notifications.html">Notifications</a>
+    </div>
+  </div>
+
+  <p id="msg" class="mc-msg" role="status"></p>
+  <div id="list"><p class="mc-sub">Loading...</p></div>
+</main>
 
 <script src="config.js"></script>
-
+<script src="foodbridge.js"></script>
 <script>
-var LABEL = {
-  pending: 'Waiting for vendor',
-  approved: 'Approved',
-  rejected: 'Rejected',
-  completed: 'Picked up',
-  cancelled: 'Cancelled'
-};
+if (FB.guard('recipient')) {
+  FB.nav('');
 
-function reviewBox(c) {
-  if (c.status !== 'completed') return '';
+  var LABEL = {
+    pending: 'Waiting for vendor',
+    approved: 'Approved',
+    rejected: 'Rejected',
+    completed: 'Picked up',
+    cancelled: 'Cancelled'
+  };
+  var msg = document.getElementById('msg');
 
-  if (c.my_review) {
-    return '<div class="row"><span class="tag">You rated ' +
-      esc(c.my_review) + '/5</span></div>';
+  function say(text, kind) {
+    msg.textContent = text;
+    msg.className = 'mc-msg' + (text ? ' show ' + kind : '');
+    if (text) window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  return '<div class="row" style="gap:8px">' +
-    '<select id="score-' + c.id + '" required>' +
-      '<option value="">Select rating</option>' +
-      '<option value="5">5 stars</option>' +
-      '<option value="4">4 stars</option>' +
-      '<option value="3">3 stars</option>' +
-      '<option value="2">2 stars</option>' +
-      '<option value="1">1 star</option>' +
-    '</select>' +
-    '<input id="comment-' + c.id +
-      '" maxlength="300" placeholder="Optional comment (max 300 characters)" style="flex:1;min-width:160px;padding:8px">' +
-    '<button data-review="' + c.id + '">Leave review</button>' +
-  '</div>';
-}
+  function reviewBox(c) {
+    if (c.status !== 'completed') return '';
 
-// Handle review submissions
-document.addEventListener('click', async function(e) {
-  var id = e.target.dataset && e.target.dataset.review;
-  if (!id) return;
-
-  var scoreElement = document.getElementById('score-' + id);
-  var commentElement = document.getElementById('comment-' + id);
-  var score = scoreElement.value;
-
-  if (!score) {
-    alert('Please select a rating first.');
-    return;
-  }
-
-  e.target.disabled = true;
-
-  try {
-    var r = await fetch(API_URL + '/api/claims/' + id + '/review', {
-      method: 'POST',
-      headers: Object.assign(
-        { 'Content-Type': 'application/json' },
-        authHeaders()
-      ),
-      body: JSON.stringify({
-        score: Number(score),
-        comment: commentElement.value.trim()
-      })
-    });
-
-    var d = await r.json().catch(function() {
-      return {};
-    });
-
-    if (!r.ok) {
-      alert(d.message || 'Could not save the review');
-      e.target.disabled = false;
-      return;
+    if (c.my_review) {
+      return '<span class="mc-rated">★ You rated ' + esc(c.my_review) + '/5</span>';
     }
 
-    alert('Review submitted successfully!');
-    load();
-
-  } catch (x) {
-    alert('Could not reach the server.');
-    e.target.disabled = false;
+    return '<div class="mc-review"><h4>How was your pickup?</h4><div class="mc-fields">' +
+      '<select id="score-' + c.id + '">' +
+        '<option value="">Select rating</option>' +
+        '<option value="5">5 stars</option>' +
+        '<option value="4">4 stars</option>' +
+        '<option value="3">3 stars</option>' +
+        '<option value="2">2 stars</option>' +
+        '<option value="1">1 star</option>' +
+      '</select>' +
+      '<input id="comment-' + c.id + '" maxlength="300" placeholder="Optional comment (max 300 characters)">' +
+      '<button class="mc-btn primary" data-review="' + c.id + '">Leave review</button>' +
+    '</div></div>';
   }
-});
 
-// Handle claim cancellation
-document.addEventListener('click', async function(e) {
-  var id = e.target.dataset && e.target.dataset.cancel;
+  function contactBox(c) {
+    if (c.status === 'approved') {
+      return '<div class="mc-contact"><h4>Pickup details</h4>' +
+        '<div class="mc-line"><span>Address</span><b>' + esc(c.pickup_address || 'Not provided') + '</b></div>' +
+        '<div class="mc-line"><span>Phone</span><b>' + esc(c.vendor_phone || 'Not provided') + '</b></div></div>';
+    }
+    if (c.status === 'pending') {
+      return '<div class="mc-wait">The address and phone number are shared once the vendor approves your claim.</div>';
+    }
+    // completed: show what we have, quietly
+    if (c.status === 'completed' && (c.pickup_address || c.vendor_phone)) {
+      return '<p class="mc-quiet">' + esc(c.pickup_address || '') + (c.pickup_address && c.vendor_phone ? ' · ' : '') + esc(c.vendor_phone || '') + '</p>';
+    }
+    return '';
+  }
 
-  if (!id) return;
+  function renderClaimCard(c) {
+    var active = c.status === 'pending' || c.status === 'approved';
+    var st = esc(c.status);
 
-  var confirmed = confirm(
-    'Are you sure you want to cancel this claim? ' +
-    'The food may become available to other recipients.'
-  );
+    return '<div class="mc-card ' + st + '">' +
+      '<div class="mc-top">' +
+        '<div>' +
+          '<p class="mc-name">' + esc(c.title) + '</p>' +
+          '<p class="mc-meta"><a href="ratings.html?id=' + encodeURIComponent(c.vendor_id) + '">' + esc(c.vendor_name) + '</a> · ' +
+            esc(c.quantity) + ' requested</p>' +
+        '</div>' +
+        '<span class="mc-pill ' + st + '">' + esc(LABEL[c.status] || c.status) + '</span>' +
+      '</div>' +
 
-  if (!confirmed) return;
+      (active
+        ? '<div class="mc-window"><small>Pickup window</small><b>' + esc(fmtWindow(c.pickup_start, c.pickup_end)) + '</b></div>'
+        : '<p class="mc-quiet">Pickup: ' + esc(fmtWindow(c.pickup_start, c.pickup_end)) + '</p>') +
 
-  e.target.disabled = true;
+      contactBox(c) +
+      reviewBox(c) +
 
-  try {
-    var r = await fetch(
-      API_URL + '/api/claims/' + id + '/cancel',
-      {
-        method: 'PATCH',
-        headers: authHeaders()
+      '<div class="mc-actions">' +
+        (active ? '<button class="mc-btn danger" data-cancel="' + c.id + '">Cancel claim</button>' : '') +
+        '<a class="mc-btn" href="listing-details.html?id=' + encodeURIComponent(c.listing_id) + '">View listing</a>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function section(title, items, emptyText) {
+    return '<h2 class="mc-h">' + title + '<span class="mc-count">' + items.length + '</span></h2>' +
+      (items.length ? items.map(renderClaimCard).join('') : '<div class="mc-empty">' + emptyText + '</div>');
+  }
+
+  // Leave a review
+  document.addEventListener('click', async function (e) {
+    var id = e.target.dataset && e.target.dataset.review;
+    if (!id) return;
+
+    var score = document.getElementById('score-' + id).value;
+    var comment = document.getElementById('comment-' + id).value.trim();
+
+    if (!score) { say('Please select a rating first.', 'err'); return; }
+
+    e.target.disabled = true;
+    try {
+      var r = await fetch(API_URL + '/api/claims/' + id + '/review', {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()),
+        body: JSON.stringify({ score: Number(score), comment: comment })
+      });
+      var d = await r.json().catch(function () { return {}; });
+
+      if (!r.ok) {
+        say(d.message || 'Could not save the review.', 'err');
+        e.target.disabled = false;
+        return;
       }
-    );
-
-    var d = await r.json().catch(function() {
-      return {};
-    });
-
-    if (!r.ok) {
-      alert(d.message || 'Could not cancel the claim');
+      say('Review submitted successfully!', 'ok');
+      load();
+    } catch (x) {
+      say('Could not reach the server.', 'err');
       e.target.disabled = false;
-      return;
     }
+  });
 
-    alert('Claim cancelled successfully!');
-    load();
+  // Cancel a claim
+  document.addEventListener('click', async function (e) {
+    var id = e.target.dataset && e.target.dataset.cancel;
+    if (!id) return;
 
-  } catch (x) {
-    alert('Could not reach the server.');
-    e.target.disabled = false;
-  }
-});
+    if (!confirm('Are you sure you want to cancel this claim? The food may become available to other recipients.')) return;
 
-// Create an individual claim card
-function renderClaimCard(c) {
-  return '<div class="box">' +
+    e.target.disabled = true;
+    try {
+      var r = await fetch(API_URL + '/api/claims/' + id + '/cancel', { method: 'PATCH', headers: authHeaders() });
+      var d = await r.json().catch(function () { return {}; });
 
-    '<div class="row" style="border:0">' +
-      '<span><b>' + esc(c.title) + '</b><br>' +
-        '<span class="m">' +
-          '<a href="ratings.html?id=' +
-            encodeURIComponent(c.vendor_id) + '">' +
-            esc(c.vendor_name) +
-          '</a> · ' +
-          c.quantity + ' requested · Pickup: ' +
-          esc(fmtWindow(c.pickup_start, c.pickup_end)) +
-        '</span>' +
-      '</span>' +
-
-      '<span class="tag' +
-        (c.status === 'approved' ? '' : ' n') + '">' +
-        esc(LABEL[c.status] || c.status) +
-      '</span>' +
-    '</div>' +
-
-    (c.pickup_address
-      ? '<div class="row"><span>Address</span><b>' +
-          esc(c.pickup_address) + '</b></div>'
-      : '') +
-
-    (c.vendor_phone
-      ? '<div class="row"><span>Phone</span><b>' +
-          esc(c.vendor_phone) + '</b></div>'
-      : '') +
-
-    reviewBox(c) +
-
-    (c.status === 'pending' || c.status === 'approved'
-      ? '<button data-cancel="' + c.id + '" class="secondary">' +
-          'Cancel claim</button>'
-      : '') +
-
-    '<a class="link" href="listing-details.html?id=' +
-      c.listing_id + '">View listing</a>' +
-
-  '</div>';
-}
-
-// Load and organize claims
-async function load() {
-  var box = document.getElementById('list');
-
-  try {
-    var r = await fetch(API_URL + '/api/claims/mine', {
-      headers: authHeaders()
-    });
-
-    var d = await r.json();
-
-    if (!r.ok) {
-      box.innerHTML = '<p class="err">' + esc(d.message) + '</p>';
-      return;
+      if (!r.ok) {
+        say(d.message || 'Could not cancel the claim.', 'err');
+        e.target.disabled = false;
+        return;
+      }
+      say('Claim cancelled successfully!', 'ok');
+      load();
+    } catch (x) {
+      say('Could not reach the server.', 'err');
+      e.target.disabled = false;
     }
+  });
 
-    var claims = d.claims || [];
+  // Load claims and split them into three sections
+  async function load() {
+    var box = document.getElementById('list');
+    try {
+      var r = await fetch(API_URL + '/api/claims/mine', { headers: authHeaders() });
+      var d = await r.json();
 
-    // Separate claims by status
-    var active = claims.filter(function(c) {
-      return c.status === 'pending' || c.status === 'approved';
-    });
+      if (!r.ok) {
+        box.innerHTML = '<p class="mc-err">' + esc(d.message || 'Could not load your claims.') + '</p>';
+        return;
+      }
 
-    var completed = claims.filter(function(c) {
-      return c.status === 'completed';
-    });
+      var claims = d.claims || [];
+      var active = claims.filter(function (c) { return c.status === 'pending' || c.status === 'approved'; });
+      var completed = claims.filter(function (c) { return c.status === 'completed'; });
+      var history = claims.filter(function (c) { return c.status === 'rejected' || c.status === 'cancelled'; });
 
-    var history = claims.filter(function(c) {
-      return c.status === 'rejected' || c.status === 'cancelled';
-    });
-
-    // Display all three sections
-    box.innerHTML =
-
-      '<h2>Active Claims</h2>' +
-
-      (active.length
-        ? active.map(renderClaimCard).join('')
-        : '<div class="box"><p class="m">You have no active claims.</p></div>') +
-
-      '<h2>Completed Claims</h2>' +
-
-      (completed.length
-        ? completed.map(renderClaimCard).join('')
-        : '<div class="box"><p class="m">No completed pickups yet.</p></div>') +
-
-      '<h2>Claim History</h2>' +
-
-      (history.length
-        ? history.map(renderClaimCard).join('')
-        : '<div class="box"><p class="m">No rejected or cancelled claims.</p></div>');
-
-  } catch (x) {
-    box.innerHTML = '<p class="err">Could not reach the server.</p>';
+      box.innerHTML =
+        section('Active claims', active, 'You have no active claims. <a href="browse.html">Browse food</a> to request some.') +
+        section('Completed claims', completed, 'No completed pickups yet.') +
+        section('Claim history', history, 'No rejected or cancelled claims.');
+    } catch (x) {
+      box.innerHTML = '<p class="mc-err">Could not reach the server.</p>';
+    }
   }
-}
 
-load();
+  load();
+}
 </script>
 
 </body>
 </html>
-
-
