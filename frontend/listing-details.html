@@ -1,177 +1,199 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Listing - FoodBridge</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="shared.css">
+  <style>
+    .ld-page{max-width:760px;margin:0 auto;padding:20px 16px 60px;color:#202A25;font:15px/1.5 'DM Sans',system-ui,sans-serif}
+    .ld-crumb{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:#66706A;margin:0 0 14px}
+    .ld-crumb a{color:inherit}
+    .ld-photo{width:100%;height:260px;object-fit:cover;border-radius:16px;display:block;background:#E4E7E5}
+    .ld-tags{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 8px}
+    .ld-pill{border-radius:99px;padding:4px 12px;font-size:12px;font-weight:700}
+    .ld-pill.qty{background:#A9D6B8;color:#10281B}
+    .ld-pill.type{background:#fff;border:1px solid #CDD3D0;color:#202A25}
+    .ld-pill.warn{background:#FBEAEA;color:#a12626}
+    .ld-title{font:400 34px/1.1 'DM Serif Display',Georgia,serif;margin:6px 0 8px}
+    .ld-vendor{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#66706A;font-size:14px;margin:0}
+    .ld-vendor a{color:#202A25;font-weight:700}
+    .ld-score{background:#FFF4D6;color:#7a5600;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:700}
+    .ld-facts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}
+    .ld-fact{border:1px solid #E4E7E5;border-radius:14px;padding:14px}
+    .ld-fact small{display:block;font-size:12px;color:#66706A;margin-bottom:2px}
+    .ld-fact b{font-size:18px}
+    .ld-fact.qty{background:#E8F5EC;border-color:#A9D6B8}
+    .ld-fact.qty b{font-size:26px;color:#10281B}
+    .ld-fact.hl{background:#202A25;border-color:#202A25;color:#fff;grid-column:1/-1}
+    .ld-fact.hl small{color:#A9D6B8}
+    .ld-fact.hl b{font-size:20px;color:#fff}
+    .ld-contact{border:2px solid #A9D6B8;border-radius:14px;padding:16px;margin:0 0 18px;background:#F3FAF5}
+    .ld-contact h2{font-size:15px;margin:0 0 6px}
+    .ld-contact.locked{background:#FFF8E6;border-color:#F0D58A}
+    .ld-line{display:flex;justify-content:space-between;gap:12px;padding:9px 0}
+    .ld-line + .ld-line{border-top:1px solid #DDEBE1}
+    .ld-line span{color:#66706A}
+    .ld-line b{text-align:right}
+    .ld-lock{font-size:13px;color:#7a5600;margin:0}
+    .ld-cta{width:100%;border:0;border-radius:99px;padding:14px 16px;background:#A9D6B8;color:#10281B;font:700 16px 'DM Sans',system-ui,sans-serif;cursor:pointer}
+    .ld-cta:disabled{opacity:.6;cursor:not-allowed}
+    .ld-note{font-size:13px;margin:10px 0 0;min-height:20px}
+    .ld-note.err{color:#a12626}
+    .ld-note.ok{color:#1d6b3a}
+    .ld-cant{background:#F3F5F4;border-radius:12px;padding:12px 14px;color:#66706A;font-size:14px;margin:0}
+    .ld-about{margin-top:26px;color:#66706A;font-size:14px}
+    .ld-about h3{font-size:12px;text-transform:uppercase;letter-spacing:.05em;margin:0 0 4px;color:#66706A}
+    .ld-about p{margin:0 0 16px}
+    .ld-err{color:#a12626}
+    @media(max-width:560px){.ld-title{font-size:28px}.ld-photo{height:200px}.ld-facts{grid-template-columns:1fr}}
+  </style>
 </head>
 <body>
 
-<div class="nav">
-  <b>FoodBridge</b>
-  <a href="browse.html">Browse</a>
-  <a href="my-claims.html">My claims</a>
-</div>
+<div id="nav"></div>
 
-<div class="w">
-  <p class="m">
-    <a href="browse.html" style="color:inherit">Browse food</a> / Listing
+<main class="ld-page">
+  <p class="ld-crumb">
+    <span><a id="backLink" href="browse.html">Browse food</a> / Listing</span>
+    <a id="claimsLink" href="my-claims.html">My claims</a>
   </p>
-  <div id="out">Loading...</div>
-</div>
+  <div id="out"><p class="ld-about">Loading...</p></div>
+</main>
 
 <script src="config.js"></script>
-
+<script src="foodbridge.js"></script>
 <script>
-(async function () {
-  var out = document.getElementById('out');
-  var id = new URLSearchParams(location.search).get('id');
+if (FB.guard()) {
+  FB.nav('');
+  var isVendor = localStorage.getItem('role') === 'vendor';
+  if (isVendor) {
+    document.getElementById('backLink').href = 'vendor-listings.html';
+    document.getElementById('backLink').textContent = 'My listings';
+    document.getElementById('claimsLink').style.display = 'none';
+  }
 
-  try {
-    var r = await fetch(
-      API_URL + '/api/listings/' + encodeURIComponent(id),
-      { headers: authHeaders() }
-    );
+  (async function () {
+    var out = document.getElementById('out');
+    var id = new URLSearchParams(location.search).get('id');
 
-    var d = await r.json();
+    try {
+      var r = await fetch(API_URL + '/api/listings/' + encodeURIComponent(id), { headers: authHeaders() });
+      var d = await r.json();
 
-    if (!r.ok) {
-      out.innerHTML = '<p class="err">' + esc(d.message) + '</p>';
-      return;
-    }
+      if (!r.ok) {
+        out.innerHTML = '<p class="ld-err">' + esc(d.message || 'Could not load this listing.') + '</p>';
+        return;
+      }
 
-    var l = d.listing;
-    var v = l.vendor;
+      var l = d.listing;
+      var v = l.vendor || {};
+      var expired = l.status === 'expired' || new Date(l.pickup_end) < new Date();
+      var statusLabel = expired ? 'Expired' : (l.status ? l.status.charAt(0).toUpperCase() + l.status.slice(1) : '');
+      var photo = photoSrc(l.photo_url) || (API_URL + '/api/listings/' + encodeURIComponent(l.id) + '/image');
 
-    out.innerHTML =
-      '<span class="tag">' + l.quantity + ' left</span> ' +
-      '<span class="tag n">' + esc(l.food_type) + '</span> ' +
-      '<span class="tag n">' + esc(l.status) + '</span>' +
+      var cantClaim;
+      if (isVendor) cantClaim = '';
+      else if (expired) cantClaim = 'This listing has expired. The pickup window has ended.';
+      else if (l.my_claim) cantClaim = 'You already have a request on this listing (' + esc(l.my_claim.status) + ').';
+      else cantClaim = 'This listing can’t be claimed right now.';
 
-      (photoSrc(l.photo_url)
-        ? '<img alt="" style="width:100%;max-height:300px;object-fit:cover;border-radius:12px;margin:10px 0" src="' +
-          esc(photoSrc(l.photo_url)) +
-          '" onerror="this.remove()">'
-        : '') +
+      out.innerHTML =
+        '<img class="ld-photo" alt="" src="' + esc(photo) + '" onerror="this.remove()">' +
 
-      '<h1 style="margin-top:8px">' + esc(l.title) + '</h1>' +
+        '<div class="ld-tags">' +
+          '<span class="ld-pill qty">' + esc(l.quantity) + ' left</span>' +
+          '<span class="ld-pill type">' + esc(l.food_type) + '</span>' +
+          ((expired || l.status !== 'available') ? '<span class="ld-pill warn">' + esc(statusLabel) + '</span>' : '') +
+        '</div>' +
 
-      '<p class="m"><a href="ratings.html?id=' + v.id +
-      '" style="color:inherit">' + esc(v.name) + '</a> · ' +
-      (v.trust_score === null
-        ? 'No ratings yet'
-        : 'Trust score ' + v.trust_score + ' (' + v.rating_count + ' ratings)') +
-      '</p>' +
+        '<h1 class="ld-title">' + esc(l.title) + '</h1>' +
 
-      '<div class="box"><b>About this listing</b><p class="m">' +
-      esc(l.description || 'No description.') +
-      '</p></div>' +
+        '<p class="ld-vendor"><a href="ratings.html?id=' + encodeURIComponent(l.vendor_id) + '">' + esc(v.name || l.vendor_name) + '</a>' +
+          (v.trust_score === null || v.trust_score === undefined
+            ? '<span>No ratings yet</span>'
+            : '<span class="ld-score">★ ' + esc(v.trust_score) + ' · ' + esc(v.rating_count) + ' ratings</span>') +
+        '</p>' +
 
-      (v.about
-        ? '<div class="box"><b>About ' + esc(v.name) +
-          '</b><p class="m">' + esc(v.about) + '</p></div>'
-        : '') +
+        '<div class="ld-facts">' +
+          '<div class="ld-fact qty"><small>Quantity left</small><b>' + esc(l.quantity) + '</b></div>' +
+          '<div class="ld-fact"><small>Food type</small><b>' + esc(l.food_type) + '</b></div>' +
+          '<div class="ld-fact hl"><small>Pickup window</small><b>' + esc(fmtWindow(l.pickup_start, l.pickup_end)) + '</b></div>' +
+        '</div>' +
 
-      '<div class="box">' +
-      '<div class="row"><span>Quantity</span><b>' + l.quantity + '</b></div>' +
-      '<div class="row"><span>Food type</span><b>' + esc(l.food_type) + '</b></div>' +
-      '<div class="row"><span>Pickup window</span><b>' +
-      esc(fmtWindow(l.pickup_start, l.pickup_end)) + '</b></div>' +
+        '<div class="ld-contact' + (l.contact_visible ? '' : ' locked') + '">' +
+          '<h2>Pickup details</h2>' +
+          (l.contact_visible
+            ? '<div class="ld-line"><span>Address</span><b>' + esc(l.pickup_address || 'Not provided') + '</b></div>' +
+              '<div class="ld-line"><span>Phone</span><b>' + esc(l.vendor_phone || 'Not provided') + '</b></div>'
+            : '<p class="ld-lock">The address and phone number are shared after the vendor approves your claim.</p>') +
+        '</div>' +
 
-      '<div class="row"><span>Address</span><b>' +
-      (l.contact_visible
-        ? esc(l.pickup_address || 'Not provided')
-        : 'Shared after the vendor approves your claim') +
-      '</b></div>' +
+        (l.can_claim
+          ? '<button class="ld-cta" type="button" id="claimBtn">Request to claim</button><p id="claimMessage" class="ld-note"></p>'
+          : (cantClaim ? '<p class="ld-cant">' + cantClaim + '</p>' : '')) +
 
-      '<div class="row"><span>Phone</span><b>' +
-      (l.contact_visible
-        ? esc(l.vendor_phone || 'Not provided')
-        : 'Shared after the vendor approves your claim') +
-      '</b></div>' +
-      '</div>' +
+        '<div class="ld-about">' +
+          '<h3>About this listing</h3><p>' + esc(l.description || 'No description.') + '</p>' +
+          (v.about ? '<h3>About ' + esc(v.name) + '</h3><p>' + esc(v.about) + '</p>' : '') +
+        '</div>';
 
-      (l.can_claim
-        ? '<button class="btn" type="button" id="claimBtn">Request to claim</button>' +
-          '<p id="claimMessage" class="m"></p>'
-        : '<p class="m">This listing can’t be claimed right now.</p>');
+      // Handle the claim request (same behaviour as before)
+      var claimBtn = document.getElementById('claimBtn');
+      var claimMessage = document.getElementById('claimMessage');
 
-    // Handle the claim request
-    var claimBtn = document.getElementById('claimBtn');
-    var claimMessage = document.getElementById('claimMessage');
+      function say(text, kind) { claimMessage.textContent = text; claimMessage.className = 'ld-note' + (kind ? ' ' + kind : ''); }
 
-    if (claimBtn) {
-      claimBtn.addEventListener('click', async function () {
+      if (claimBtn) {
+        claimBtn.addEventListener('click', async function () {
+          var token = localStorage.getItem('token');
+          if (!token) { say('Please log in before requesting food.', 'err'); return; }
 
-        var token = localStorage.getItem('token');
+          var quantity = prompt('How many units would you like to claim? (Available: ' + l.quantity + ')');
+          if (quantity === null) return;
 
-        if (!token) {
-          claimMessage.textContent = 'Please log in before requesting food.';
-          return;
-        }
-
-        var quantity = prompt(
-          'How many units would you like to claim? (Available: ' + l.quantity + ')'
-        );
-
-        if (quantity === null) return;
-
-        var qty = Number(quantity);
-
-        if (!Number.isInteger(qty) || qty < 1 || qty > l.quantity) {
-          claimMessage.textContent =
-            'Please enter a valid quantity between 1 and ' + l.quantity + '.';
-          return;
-        }
-
-        claimBtn.disabled = true;
-        claimBtn.textContent = 'Sending request...';
-        claimMessage.textContent = '';
-
-        try {
-          var response = await fetch(API_URL + '/api/claims', {
-            method: 'POST',
-            headers: {
-              ...authHeaders(),
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              listing_id: Number(id),
-              quantity: qty
-            })
-          });
-
-          var result = await response.json();
-
-          if (!response.ok) {
-            claimMessage.textContent =
-              result.message || 'Could not submit your claim.';
-            claimBtn.disabled = false;
-            claimBtn.textContent = 'Request to claim';
+          var qty = Number(quantity);
+          if (!Number.isInteger(qty) || qty < 1 || qty > l.quantity) {
+            say('Please enter a valid quantity between 1 and ' + l.quantity + '.', 'err');
             return;
           }
 
-          claimMessage.textContent =
-            result.message || 'Claim submitted successfully!';
-
-          claimBtn.textContent = 'Claim requested';
           claimBtn.disabled = true;
+          claimBtn.textContent = 'Sending request...';
+          say('', '');
 
-        } catch (error) {
-          claimMessage.textContent =
-            'Could not reach the server. Please try again.';
-          claimBtn.disabled = false;
-          claimBtn.textContent = 'Request to claim';
-        }
-      });
+          try {
+            var response = await fetch(API_URL + '/api/claims', {
+              method: 'POST',
+              headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+              body: JSON.stringify({ listing_id: Number(id), quantity: qty })
+            });
+            var result = await response.json();
+
+            if (!response.ok) {
+              say(result.message || 'Could not submit your claim.', 'err');
+              claimBtn.disabled = false;
+              claimBtn.textContent = 'Request to claim';
+              return;
+            }
+
+            say(result.message || 'Claim submitted successfully!', 'ok');
+            claimBtn.textContent = 'Claim requested';
+            claimBtn.disabled = true;
+          } catch (error) {
+            say('Could not reach the server. Please try again.', 'err');
+            claimBtn.disabled = false;
+            claimBtn.textContent = 'Request to claim';
+          }
+        });
+      }
+    } catch (e) {
+      out.innerHTML = '<p class="ld-err">Could not reach the server.</p>';
     }
-
-  } catch (e) {
-    out.innerHTML = '<p class="err">Could not reach the server.</p>';
-  }
-})();
+  })();
+}
 </script>
 
 </body>
